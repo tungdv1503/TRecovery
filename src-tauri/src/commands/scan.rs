@@ -180,21 +180,25 @@ fn open_verified_reader(
                     .into(),
             )
         })?;
-        if let Some(ref expected_disk_guid) = vol.gpt_disk_guid {
-            if &gpt.disk_guid != expected_disk_guid {
-                return Err(RecoveryError::InvalidVolumePath(
-                    "Physical disk identity changed (hot-swap detected); please refresh drives"
-                        .into(),
-                ));
-            }
+        // Require both GPT DiskGUID and PartitionGUID on unmounted GPT targets (strict fail-closed).
+        let (Some(expected_disk_guid), Some(expected_part_guid)) =
+            (vol.gpt_disk_guid.as_deref(), vol.gpt_partition_guid.as_deref())
+        else {
+            return Err(RecoveryError::InvalidVolumePath(
+                "Missing GPT identity metadata for physical-disk target; please refresh drives"
+                    .into(),
+            ));
+        };
+        if gpt.disk_guid != expected_disk_guid {
+            return Err(RecoveryError::InvalidVolumePath(
+                "Physical disk identity changed (hot-swap detected); please refresh drives".into(),
+            ));
         }
         let matched_part = gpt.partitions.iter().find(|p| {
-            p.start_byte == part_off
+            p.is_apfs()
+                && p.start_byte == part_off
                 && p.byte_len == part_len
-                && vol
-                    .gpt_partition_guid
-                    .as_deref()
-                    .is_none_or(|g| g == p.partition_guid)
+                && p.partition_guid == expected_part_guid
         });
         if matched_part.is_none() {
             return Err(RecoveryError::InvalidVolumePath(
@@ -202,12 +206,8 @@ fn open_verified_reader(
             ));
         }
 
-        let sub = SubRangeVolumeReader::new(
-            aligned_disk,
-            part_off,
-            part_len,
-            Some(vol.volume_guid.clone()),
-        )?;
+        // Keep VolumeReader::volume_guid() as None for raw physical-disk slices (guarded via physical_disk_number).
+        let sub = SubRangeVolumeReader::new(aligned_disk, part_off, part_len, None)?;
         let sub_arc: Arc<dyn VolumeReader> = Arc::new(sub);
 
         if let Some(ref expected_cuuid) = vol.apfs_container_uuid {

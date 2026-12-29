@@ -130,8 +130,10 @@ pub fn resolve_volumes_at_checkpoint(
         let Some(paddr) = container_omap.lookup(fs_oid, nx.o_xid) else {
             continue;
         };
-        let Ok(block) = read_block(reader.as_ref(), bs, paddr) else {
-            continue;
+        let block = match read_block(reader.as_ref(), bs, paddr) {
+            Ok(b) => b,
+            Err(RecoveryError::DeviceDisconnected) => return Err(RecoveryError::DeviceDisconnected),
+            Err(_) => continue,
         };
         if let Ok(apsb) = ApsbSuperblock::parse(&block, idx as u32, fs_oid) {
             out.push(apsb);

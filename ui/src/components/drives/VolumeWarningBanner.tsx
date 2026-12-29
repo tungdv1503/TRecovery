@@ -14,9 +14,11 @@ export function VolumeWarningBanner({ appStatus, volume }: VolumeWarningBannerPr
     Boolean(volume?.volume_guid) &&
     appStatus!.udf_volume_guid!.toLowerCase() === volume!.volume_guid.toLowerCase();
   const udfMatchesPhysicalDisk =
-    volume?.physical_disk_number !== undefined &&
-    volume?.physical_disk_number !== null &&
-    Boolean(appStatus?.udf_physical_disks?.includes(volume.physical_disk_number));
+    Boolean(volume) &&
+    volume!.mount_points.length === 0 &&
+    volume!.physical_disk_number !== undefined &&
+    volume!.physical_disk_number !== null &&
+    Boolean(appStatus?.udf_physical_disks?.includes(volume!.physical_disk_number));
   const udfMatchesVolume = udfMatchesGuid || udfMatchesPhysicalDisk;
 
   return (

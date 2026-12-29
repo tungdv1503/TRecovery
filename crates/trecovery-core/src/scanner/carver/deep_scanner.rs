@@ -231,7 +231,11 @@ impl DeepCarveEngine {
                         cancelled = true;
                         break;
                     }
-                    pos = read_pos + usable as u64;
+                    let next_pos = read_pos + usable as u64;
+                    if next_pos <= pos {
+                        break;
+                    }
+                    pos = next_pos;
                 }
                 Err(RecoveryError::DeviceDisconnected) => {
                     return Err(RecoveryError::DeviceDisconnected);
@@ -292,6 +296,9 @@ impl DeepCarveEngine {
                             }
                             Err(e) => return Err(e),
                         }
+                    }
+                    if window_end <= pos {
+                        break;
                     }
                     pos = window_end;
                     if cancelled {

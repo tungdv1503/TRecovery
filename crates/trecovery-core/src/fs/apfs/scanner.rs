@@ -179,6 +179,12 @@ pub fn scan_apfs_volume(
     let mut seen_root_paddrs: HashSet<u64> = HashSet::new();
     seen_root_paddrs.insert(root_paddr);
     let mut emitted_deleted_inodes: HashSet<u64> = HashSet::new();
+    // Accumulate historical directory & unmatched inode/extent metadata across CoW checkpoints
+    // so shared B-Tree leaves pruned via `seen_tree_paddrs` still resolve nested folders & orphans.
+    let mut hist_dir_map: HashMap<u64, DirMeta> = HashMap::new();
+    let mut hist_inodes: HashMap<u64, ApfsInode> = HashMap::new();
+    let mut hist_extents: HashMap<u64, Vec<ApfsFileExtent>> = HashMap::new();
+    let mut hist_compressed: HashSet<u64> = HashSet::new();
 
     // Pass 2: Walk historical valid CoW checkpoints (newest-to-oldest, O(1) root & subtree pruned).
     for hist_nx in checkpoints.iter().skip(1).take(MAX_HISTORICAL_CHECKPOINTS) {
@@ -186,21 +192,27 @@ pub fn scan_apfs_volume(
             break;
         }
         let hist_bs = hist_nx.block_size as usize;
-        let Ok(hist_vols) = resolve_volumes_at_checkpoint(Arc::clone(&reader), hist_nx) else {
-            continue;
+        let hist_vols = match resolve_volumes_at_checkpoint(Arc::clone(&reader), hist_nx) {
+            Ok(v) => v,
+            Err(RecoveryError::DeviceDisconnected) => {
+                return Err(RecoveryError::DeviceDisconnected);
+            }
+            Err(_) => continue,
         };
-        let Some(hist_apsb) = hist_vols
-            .into_iter()
-            .find(|v| v.vol_uuid == target_vol_uuid || v.volume_index == volume_index)
-        else {
+        // Strictly match by immutable volume UUID so shifted multi-volume slots never mix volumes!
+        let Some(hist_apsb) = hist_vols.into_iter().find(|v| v.vol_uuid == target_vol_uuid) else {
             continue;
         };
         // Re-verify encryption per historical checkpoint.
         if hist_apsb.is_encrypted() {
             continue;
         }
-        let Ok(hist_omap) = OmapTree::open(Arc::clone(&reader), hist_bs, hist_apsb.omap_oid) else {
-            continue;
+        let hist_omap = match OmapTree::open(Arc::clone(&reader), hist_bs, hist_apsb.omap_oid) {
+            Ok(o) => o,
+            Err(RecoveryError::DeviceDisconnected) => {
+                return Err(RecoveryError::DeviceDisconnected);
+            }
+            Err(_) => continue,
         };
         let Some(hist_root_paddr) = hist_omap.lookup(hist_apsb.root_tree_oid, hist_nx.o_xid) else {
             continue;
@@ -210,7 +222,7 @@ pub fn scan_apfs_volume(
             continue;
         }
 
-        let Ok(hist_pass) = walk_fs_tree(
+        let hist_pass = match walk_fs_tree(
             reader.as_ref(),
             hist_bs,
             hist_root_paddr,
@@ -223,24 +235,36 @@ pub fn scan_apfs_volume(
             &mut last_emit,
             start_time,
             on_progress,
-        ) else {
-            continue;
+        ) {
+            Ok(p) => p,
+            Err(RecoveryError::DeviceDisconnected) => {
+                return Err(RecoveryError::DeviceDisconnected);
+            }
+            Err(_) => continue,
         };
 
         total_records += hist_pass.records_seen;
         seen_tree_paddrs.extend(hist_pass.visited_paddrs);
 
-        let mut hist_dir_map: HashMap<u64, DirMeta> = HashMap::new();
+        for (id, ino) in hist_pass.inodes {
+            if hist_inodes.len() < MAX_APFS_ENTRIES {
+                hist_inodes.entry(id).or_insert(ino);
+            }
+        }
+        for (pid, exts) in hist_pass.extents {
+            if hist_extents.len() < MAX_APFS_ENTRIES {
+                hist_extents.entry(pid).or_insert(exts);
+            }
+        }
+        hist_compressed.extend(hist_pass.compressed_inodes);
+
         for drec in &hist_pass.dir_recs {
-            if let Some(ino) = hist_pass.inodes.get(&drec.file_id) {
-                if (ino.mode & S_IFMT) == S_IFDIR {
-                    hist_dir_map.insert(
-                        drec.file_id,
-                        DirMeta {
-                            parent_oid: drec.parent_oid,
-                            name: drec.name.clone(),
-                        },
-                    );
+            if let Some(ino) = hist_inodes.get(&drec.file_id) {
+                if (ino.mode & S_IFMT) == S_IFDIR && hist_dir_map.len() < MAX_APFS_ENTRIES {
+                    hist_dir_map.entry(drec.file_id).or_insert(DirMeta {
+                        parent_oid: drec.parent_oid,
+                        name: drec.name.clone(),
+                    });
                 }
             }
         }
@@ -250,7 +274,7 @@ pub fn scan_apfs_volume(
             if entries.len() >= MAX_APFS_ENTRIES {
                 break;
             }
-            let Some(ino) = hist_pass.inodes.get(&drec.file_id) else {
+            let Some(ino) = hist_inodes.get(&drec.file_id) else {
                 continue;
             };
             if (ino.mode & S_IFMT) != S_IFREG {
@@ -263,9 +287,8 @@ pub fn scan_apfs_volume(
                 continue;
             }
 
-            let is_compressed =
-                ino.is_compressed || hist_pass.compressed_inodes.contains(&ino.inode_id);
-            let ext_slice = hist_pass.extents.get(&ino.private_id).map(Vec::as_slice);
+            let is_compressed = ino.is_compressed || hist_compressed.contains(&ino.inode_id);
+            let ext_slice = hist_extents.get(&ino.private_id).map(Vec::as_slice);
             let (data_location, base_health, base_note) = build_apfs_data_location(
                 ino,
                 is_compressed,
@@ -377,14 +400,18 @@ pub fn collect_container_live_intervals(
         if cancel.load(Ordering::Relaxed) {
             break;
         }
-        let Ok(omap) = OmapTree::open(Arc::clone(&reader), bs, vol.omap_oid) else {
-            continue;
+        let omap = match OmapTree::open(Arc::clone(&reader), bs, vol.omap_oid) {
+            Ok(o) => o,
+            Err(RecoveryError::DeviceDisconnected) => {
+                return Err(RecoveryError::DeviceDisconnected);
+            }
+            Err(_) => continue,
         };
         let Some(root_paddr) = omap.lookup(vol.root_tree_oid, latest_nx.o_xid) else {
             continue;
         };
         let prefer_hashed = vol.uses_hashed_drec_keys();
-        let _ = walk_leaves(
+        if let Err(RecoveryError::DeviceDisconnected) = walk_leaves(
             reader.as_ref(),
             bs,
             root_paddr,
@@ -409,7 +436,9 @@ pub fn collect_container_live_intervals(
                 }
                 Ok(())
             },
-        );
+        ) {
+            return Err(RecoveryError::DeviceDisconnected);
+        }
     }
 
     Ok(Some(ApfsLiveBlockMap {

@@ -121,11 +121,7 @@ fn open_target(
         {
             let raw = trecovery_core::io::Win32VolumeReader::open_physical_disk(disk_num)?;
             let aligned: Arc<dyn VolumeReader> = Arc::new(AlignedReader::new(raw));
-            let sliced = slice_gpt_partition(
-                aligned,
-                partition.or(Some(part_idx)),
-                Some(target.to_string()),
-            )?;
+            let sliced = slice_gpt_partition(aligned, partition.or(Some(part_idx)), None)?;
             return Ok((
                 sliced,
                 ScanOptions {
@@ -177,17 +173,29 @@ fn open_target(
         Some(ss) => vec![ss],
         None => vec![512, 4096],
     };
+    let mut last_gpt_err = None;
     for &ss in &probe_sectors {
         let img = ImageVolumeReader::open(target, ss)?;
         let aligned: Arc<dyn VolumeReader> = Arc::new(AlignedReader::new(img));
-        if let Ok(sliced) = slice_gpt_partition(Arc::clone(&aligned), partition, None) {
-            return Ok((
-                sliced,
-                ScanOptions {
-                    apfs_volume_index: apfs_volume,
-                },
-            ));
+        match slice_gpt_partition(Arc::clone(&aligned), partition, None) {
+            Ok(sliced) => {
+                return Ok((
+                    sliced,
+                    ScanOptions {
+                        apfs_volume_index: apfs_volume,
+                    },
+                ));
+            }
+            Err(err) => last_gpt_err = Some(err),
         }
+    }
+    // If user explicitly requested `--partition <N>`, never silently fall back to whole-disk carving!
+    if partition.is_some() {
+        return Err(last_gpt_err.unwrap_or_else(|| {
+            trecovery_core::RecoveryError::UnsupportedFilesystem(
+                "Requested GPT partition not found in disk image".into(),
+            )
+        }));
     }
 
     let img = ImageVolumeReader::open(target, sector_size.unwrap_or(512))?;

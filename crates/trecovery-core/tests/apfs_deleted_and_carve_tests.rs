@@ -284,4 +284,39 @@ fn deep_carve_rejects_mixed_encrypted_apfs_container_and_preserves_4kn_alignment
     )
     .unwrap();
     assert_eq!(carved.entries.len(), 2);
+
+    // 3. Regression test: 4Kn volume with non-512B-multiple tail (9000 bytes) MUST terminate cleanly!
+    struct Tail4KnReader(Vec<u8>);
+    impl VolumeReader for Tail4KnReader {
+        fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<usize> {
+            if offset >= self.0.len() as u64 {
+                return Ok(0);
+            }
+            let take = buf.len().min(self.0.len() - offset as usize);
+            buf[..take].copy_from_slice(&self.0[offset as usize..offset as usize + take]);
+            Ok(take)
+        }
+        fn sector_size(&self) -> u32 {
+            4096
+        }
+        fn volume_size(&self) -> u64 {
+            self.0.len() as u64
+        }
+        fn volume_guid(&self) -> Option<&str> {
+            None
+        }
+        fn physical_disk_number(&self) -> Option<u32> {
+            None
+        }
+    }
+    let tail_reader: Arc<dyn VolumeReader> = Arc::new(Tail4KnReader(vec![0u8; 9000]));
+    let tail_out = run_scan_with_options(
+        ScanMode::DeepCarve,
+        tail_reader,
+        ScanOptions::default(),
+        Arc::new(AtomicBool::new(false)),
+        &|_| {},
+    )
+    .unwrap();
+    assert_eq!(tail_out.entries.len(), 0);
 }
