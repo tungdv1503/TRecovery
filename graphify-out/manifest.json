@@ -1,0 +1,620 @@
+{
+  ".archify/architecture-trecovery-mvp-20261229-112402/candidate.json": {
+    "mtime": 1798518453.5547915,
+    "seen": 1798519278.7251265,
+    "ast_hash": "9187e2b58707b1845bc1cb58d97c0a63",
+    "semantic_hash": "9187e2b58707b1845bc1cb58d97c0a63"
+  },
+  ".archify/architecture-trecovery-mvp-20261229-112402/trecovery-mvp.browser-check.json": {
+    "mtime": 1798518556.5651913,
+    "seen": 1798519278.7251265,
+    "ast_hash": "7b6ed8ee503fa540b1e38112c5193726",
+    "semantic_hash": "7b6ed8ee503fa540b1e38112c5193726"
+  },
+  ".archify/architecture-trecovery-mvp-20261229-112402/trecovery-mvp.delivery.json": {
+    "mtime": 1798518552.7948802,
+    "seen": 1798519278.7251265,
+    "ast_hash": "b479e45666cf49380791228fca43f67e",
+    "semantic_hash": "b479e45666cf49380791228fca43f67e"
+  },
+  ".archify/architecture-trecovery-mvp-20261229-112402/trecovery-mvp.finalize-summary.json": {
+    "mtime": 1798518557.5620363,
+    "seen": 1798519278.7251265,
+    "ast_hash": "5517ef5811a6a0ec5af07ee4299c2697",
+    "semantic_hash": "5517ef5811a6a0ec5af07ee4299c2697"
+  },
+  ".archify/architecture-trecovery-mvp-20261229-112402/trecovery-mvp.finalize.json": {
+    "mtime": 1798518557.4249642,
+    "seen": 1798519278.7251265,
+    "ast_hash": "faca69ed269fd635052cebe3cafbe742",
+    "semantic_hash": "faca69ed269fd635052cebe3cafbe742"
+  },
+  "Cargo.toml": {
+    "mtime": 1798515342.5402026,
+    "seen": 1798519278.7251265,
+    "ast_hash": "e9639e2bef9e5c0df750f5e46b17374c",
+    "semantic_hash": "e9639e2bef9e5c0df750f5e46b17374c"
+  },
+  "crates/trecovery-cli/Cargo.toml": {
+    "mtime": 1798515360.681537,
+    "seen": 1798519278.7251265,
+    "ast_hash": "38344d7c4db5d3b40d347988c46cad6d",
+    "semantic_hash": "38344d7c4db5d3b40d347988c46cad6d"
+  },
+  "crates/trecovery-cli/src/main.rs": {
+    "mtime": 1798517132.9008765,
+    "seen": 1798519278.7251265,
+    "ast_hash": "aec4001ca4fe8d85eda2c79f246ae6f2",
+    "semantic_hash": "aec4001ca4fe8d85eda2c79f246ae6f2"
+  },
+  "crates/trecovery-core/Cargo.toml": {
+    "mtime": 1798515865.6304326,
+    "seen": 1798519278.7251265,
+    "ast_hash": "8446419962f26bd8ebc12929939224c7",
+    "semantic_hash": "8446419962f26bd8ebc12929939224c7"
+  },
+  "crates/trecovery-core/src/diagnostics/mod.rs": {
+    "mtime": 1798515796.5853238,
+    "seen": 1798519278.7251265,
+    "ast_hash": "88c2b46bcea68f5150a5e53f7ae08e76",
+    "semantic_hash": "88c2b46bcea68f5150a5e53f7ae08e76"
+  },
+  "crates/trecovery-core/src/diagnostics/volume_info.rs": {
+    "mtime": 1798515796.1847749,
+    "seen": 1798519278.7251265,
+    "ast_hash": "45f818e54051266c4c01759917f366ca",
+    "semantic_hash": "45f818e54051266c4c01759917f366ca"
+  },
+  "crates/trecovery-core/src/diagnostics/windows_enumerator.rs": {
+    "mtime": 1798517131.674731,
+    "seen": 1798519278.7251265,
+    "ast_hash": "e1c608ef2b03d7139f2d7e4e9b2312f9",
+    "semantic_hash": "e1c608ef2b03d7139f2d7e4e9b2312f9"
+  },
+  "crates/trecovery-core/src/error.rs": {
+    "mtime": 1798515358.7109833,
+    "seen": 1798519278.7251265,
+    "ast_hash": "58c67efff5a894217b2831debb015dd6",
+    "semantic_hash": "58c67efff5a894217b2831debb015dd6"
+  },
+  "crates/trecovery-core/src/fs/exfat/bitmap.rs": {
+    "mtime": 1798516081.3807535,
+    "seen": 1798519278.7251265,
+    "ast_hash": "5659f58ea27d765a9ff62c3856d2f15a",
+    "semantic_hash": "5659f58ea27d765a9ff62c3856d2f15a"
+  },
+  "crates/trecovery-core/src/fs/exfat/boot_sector.rs": {
+    "mtime": 1798516080.8792489,
+    "seen": 1798519278.7251265,
+    "ast_hash": "b1c0279450c92b36d32262b48904c5c5",
+    "semantic_hash": "b1c0279450c92b36d32262b48904c5c5"
+  },
+  "crates/trecovery-core/src/fs/exfat/fat_table.rs": {
+    "mtime": 1798516207.721825,
+    "seen": 1798519278.7251265,
+    "ast_hash": "c7f9c85a1afbab616a43a04f19b4295f",
+    "semantic_hash": "c7f9c85a1afbab616a43a04f19b4295f"
+  },
+  "crates/trecovery-core/src/fs/exfat/mod.rs": {
+    "mtime": 1798516081.8819299,
+    "seen": 1798519278.7251265,
+    "ast_hash": "54e1643e4b13e50b593a9ebdb9d924e6",
+    "semantic_hash": "54e1643e4b13e50b593a9ebdb9d924e6"
+  },
+  "crates/trecovery-core/src/fs/exfat/scanner.rs": {
+    "mtime": 1798517132.4899013,
+    "seen": 1798519278.7251265,
+    "ast_hash": "d2ea6ee162e98190bab5299df32b0e95",
+    "semantic_hash": "d2ea6ee162e98190bab5299df32b0e95"
+  },
+  "crates/trecovery-core/src/fs/fat32/boot_sector.rs": {
+    "mtime": 1798516035.8198004,
+    "seen": 1798519278.7251265,
+    "ast_hash": "2af155b4d45077dc4472466b4f8cbfb4",
+    "semantic_hash": "2af155b4d45077dc4472466b4f8cbfb4"
+  },
+  "crates/trecovery-core/src/fs/fat32/fat_table.rs": {
+    "mtime": 1798516207.2709825,
+    "seen": 1798519278.7251265,
+    "ast_hash": "5a39821b5032ff0e25722b489aea90bb",
+    "semantic_hash": "5a39821b5032ff0e25722b489aea90bb"
+  },
+  "crates/trecovery-core/src/fs/fat32/lfn.rs": {
+    "mtime": 1798516036.1999507,
+    "seen": 1798519278.7251265,
+    "ast_hash": "2d271981421d638d19f6602f0f224628",
+    "semantic_hash": "2d271981421d638d19f6602f0f224628"
+  },
+  "crates/trecovery-core/src/fs/fat32/mod.rs": {
+    "mtime": 1798516036.6509192,
+    "seen": 1798519278.7251265,
+    "ast_hash": "fa90e32774bde9c6299e24370adaaab7",
+    "semantic_hash": "fa90e32774bde9c6299e24370adaaab7"
+  },
+  "crates/trecovery-core/src/fs/fat32/scanner.rs": {
+    "mtime": 1798517132.2820163,
+    "seen": 1798519278.7251265,
+    "ast_hash": "794f905012f3d6f4e25adf6d72b6cc0f",
+    "semantic_hash": "794f905012f3d6f4e25adf6d72b6cc0f"
+  },
+  "crates/trecovery-core/src/fs/mod.rs": {
+    "mtime": 1798516082.0720453,
+    "seen": 1798519278.7251265,
+    "ast_hash": "b4572180848849db2940f2778cd16361",
+    "semantic_hash": "b4572180848849db2940f2778cd16361"
+  },
+  "crates/trecovery-core/src/fs/ntfs/bitmap.rs": {
+    "mtime": 1798515987.4002955,
+    "seen": 1798519278.7251265,
+    "ast_hash": "a3b8f0374804857cfefee596d77b502e",
+    "semantic_hash": "a3b8f0374804857cfefee596d77b502e"
+  },
+  "crates/trecovery-core/src/fs/ntfs/boot_sector.rs": {
+    "mtime": 1798515986.910972,
+    "seen": 1798519278.7251265,
+    "ast_hash": "abae0a445696773175e7b20cf883b680",
+    "semantic_hash": "abae0a445696773175e7b20cf883b680"
+  },
+  "crates/trecovery-core/src/fs/ntfs/data_runs.rs": {
+    "mtime": 1798515987.0860877,
+    "seen": 1798519278.7251265,
+    "ast_hash": "f370301ae723279eb02fb01cc979b33e",
+    "semantic_hash": "f370301ae723279eb02fb01cc979b33e"
+  },
+  "crates/trecovery-core/src/fs/ntfs/mft_record.rs": {
+    "mtime": 1798517131.8731503,
+    "seen": 1798519278.7251265,
+    "ast_hash": "3535b0b128a679ff43d59332997c96f7",
+    "semantic_hash": "3535b0b128a679ff43d59332997c96f7"
+  },
+  "crates/trecovery-core/src/fs/ntfs/mod.rs": {
+    "mtime": 1798515987.6901522,
+    "seen": 1798519278.7251265,
+    "ast_hash": "1d0aaebdfb138cd6d7eefddeeca852c8",
+    "semantic_hash": "1d0aaebdfb138cd6d7eefddeeca852c8"
+  },
+  "crates/trecovery-core/src/fs/ntfs/scanner.rs": {
+    "mtime": 1798517132.0710924,
+    "seen": 1798519278.7251265,
+    "ast_hash": "d482a78ef4e248f2a1e0b33ac31bbac8",
+    "semantic_hash": "d482a78ef4e248f2a1e0b33ac31bbac8"
+  },
+  "crates/trecovery-core/src/fs/types.rs": {
+    "mtime": 1798517132.6885931,
+    "seen": 1798519278.7251265,
+    "ast_hash": "5b769781879ce4c31045361209b6f911",
+    "semantic_hash": "5b769781879ce4c31045361209b6f911"
+  },
+  "crates/trecovery-core/src/index/mod.rs": {
+    "mtime": 1798516281.0925674,
+    "seen": 1798519278.7251265,
+    "ast_hash": "b26b8bcaaa81f899c01a42e535177e5a",
+    "semantic_hash": "b26b8bcaaa81f899c01a42e535177e5a"
+  },
+  "crates/trecovery-core/src/index/scan_session.rs": {
+    "mtime": 1798516280.9263825,
+    "seen": 1798519278.7251265,
+    "ast_hash": "5ed5e0d7b44b44ad3436b78992dc0445",
+    "semantic_hash": "5ed5e0d7b44b44ad3436b78992dc0445"
+  },
+  "crates/trecovery-core/src/io/aligned_reader.rs": {
+    "mtime": 1798515733.8758564,
+    "seen": 1798519278.7251265,
+    "ast_hash": "7575dc3e5f4728d9323f35a5d7077c78",
+    "semantic_hash": "7575dc3e5f4728d9323f35a5d7077c78"
+  },
+  "crates/trecovery-core/src/io/image_volume_reader.rs": {
+    "mtime": 1798515734.207377,
+    "seen": 1798519278.7251265,
+    "ast_hash": "618253cc21c980898356480bda580847",
+    "semantic_hash": "618253cc21c980898356480bda580847"
+  },
+  "crates/trecovery-core/src/io/mod.rs": {
+    "mtime": 1798515733.623141,
+    "seen": 1798519278.7251265,
+    "ast_hash": "bc2c60e9478076d6fbad366a8d1fde7c",
+    "semantic_hash": "bc2c60e9478076d6fbad366a8d1fde7c"
+  },
+  "crates/trecovery-core/src/io/win32_volume_reader.rs": {
+    "mtime": 1798517131.483805,
+    "seen": 1798519278.7251265,
+    "ast_hash": "ae64188b031591cdfe8714619e2db157",
+    "semantic_hash": "ae64188b031591cdfe8714619e2db157"
+  },
+  "crates/trecovery-core/src/lib.rs": {
+    "mtime": 1798515358.3349743,
+    "seen": 1798519278.7251265,
+    "ast_hash": "80aecee069ad1392a5b217e86f14120b",
+    "semantic_hash": "80aecee069ad1392a5b217e86f14120b"
+  },
+  "crates/trecovery-core/src/recovery/entry_reader.rs": {
+    "mtime": 1798517176.4731328,
+    "seen": 1798519278.7251265,
+    "ast_hash": "ab5100a053fc55ed56c4f2b0540c3594",
+    "semantic_hash": "ab5100a053fc55ed56c4f2b0540c3594"
+  },
+  "crates/trecovery-core/src/recovery/mod.rs": {
+    "mtime": 1798516346.1811452,
+    "seen": 1798519278.7251265,
+    "ast_hash": "40c3336a5ed9b100d1fa0f7d8e92599a",
+    "semantic_hash": "40c3336a5ed9b100d1fa0f7d8e92599a"
+  },
+  "crates/trecovery-core/src/recovery/safe_recoverer.rs": {
+    "mtime": 1798517130.993374,
+    "seen": 1798519278.7251265,
+    "ast_hash": "366637795b5324a63b32df0fe6fc5eef",
+    "semantic_hash": "366637795b5324a63b32df0fe6fc5eef"
+  },
+  "crates/trecovery-core/src/recovery/volume_guard.rs": {
+    "mtime": 1798517131.285089,
+    "seen": 1798519278.7251265,
+    "ast_hash": "46415a622861f0065c4053c0eac59194",
+    "semantic_hash": "46415a622861f0065c4053c0eac59194"
+  },
+  "crates/trecovery-core/src/scanner/mod.rs": {
+    "mtime": 1798516280.7295814,
+    "seen": 1798519278.7251265,
+    "ast_hash": "046f14733d63c71fbf4637396ca95e05",
+    "semantic_hash": "046f14733d63c71fbf4637396ca95e05"
+  },
+  "crates/trecovery-core/tests/common/mod.rs": {
+    "mtime": 1798515796.942524,
+    "seen": 1798519278.7251265,
+    "ast_hash": "3ba1399b7a34643e8f9d545019d0f03e",
+    "semantic_hash": "3ba1399b7a34643e8f9d545019d0f03e"
+  },
+  "crates/trecovery-core/tests/exfat_parser_tests.rs": {
+    "mtime": 1798516146.6268694,
+    "seen": 1798519278.7251265,
+    "ast_hash": "0a5d3158ded3befc2f53c47da808c70c",
+    "semantic_hash": "0a5d3158ded3befc2f53c47da808c70c"
+  },
+  "crates/trecovery-core/tests/fat32_parser_tests.rs": {
+    "mtime": 1798516146.460269,
+    "seen": 1798519278.7251265,
+    "ast_hash": "b7c04f368511107f4aaa489d734c2aae",
+    "semantic_hash": "b7c04f368511107f4aaa489d734c2aae"
+  },
+  "crates/trecovery-core/tests/ntfs_parser_tests.rs": {
+    "mtime": 1798516176.4639175,
+    "seen": 1798519278.7251265,
+    "ast_hash": "427ba5ebe585dddafb9e56cb6610c894",
+    "semantic_hash": "427ba5ebe585dddafb9e56cb6610c894"
+  },
+  "crates/trecovery-core/tests/recovery_e2e_tests.rs": {
+    "mtime": 1798516346.5084305,
+    "seen": 1798519278.7251265,
+    "ast_hash": "4c4e97a88ecdce3c62f11c1d93a5c67b",
+    "semantic_hash": "4c4e97a88ecdce3c62f11c1d93a5c67b"
+  },
+  "crates/trecovery-core/tests/volume_io_tests.rs": {
+    "mtime": 1798515797.109264,
+    "seen": 1798519278.7261257,
+    "ast_hash": "4add5bd45283b4376ef6f11a1956c5ac",
+    "semantic_hash": "4add5bd45283b4376ef6f11a1956c5ac"
+  },
+  "package.json": {
+    "mtime": 1798515343.14355,
+    "seen": 1798519278.7261257,
+    "ast_hash": "d14389f29850c7f80598618b64441726",
+    "semantic_hash": "d14389f29850c7f80598618b64441726"
+  },
+  "scripts/build-release.ps1": {
+    "mtime": 1798516738.9485552,
+    "seen": 1798519278.7261257,
+    "ast_hash": "5b36e972e562a290766707cf059f9a71",
+    "semantic_hash": "5b36e972e562a290766707cf059f9a71"
+  },
+  "src-tauri/Cargo.toml": {
+    "mtime": 1798515376.5012455,
+    "seen": 1798519278.7261257,
+    "ast_hash": "665cf470f1f00bdf59c154012fa79461",
+    "semantic_hash": "665cf470f1f00bdf59c154012fa79461"
+  },
+  "src-tauri/build.rs": {
+    "mtime": 1798517177.0383856,
+    "seen": 1798519278.7261257,
+    "ast_hash": "4a9a601521a7aade18c77d5b67d1b9ba",
+    "semantic_hash": "4a9a601521a7aade18c77d5b67d1b9ba"
+  },
+  "src-tauri/capabilities/default.json": {
+    "mtime": 1798515377.492257,
+    "seen": 1798519278.7261257,
+    "ast_hash": "d373f48aec17709933ff59f3f695ae0a",
+    "semantic_hash": "d373f48aec17709933ff59f3f695ae0a"
+  },
+  "src-tauri/gen/schemas/acl-manifests.json": {
+    "mtime": 1798515549.5949404,
+    "seen": 1798519278.7261257,
+    "ast_hash": "e1fea5419202de7070a8b8a8d9ecfe2c",
+    "semantic_hash": "e1fea5419202de7070a8b8a8d9ecfe2c"
+  },
+  "src-tauri/gen/schemas/capabilities.json": {
+    "mtime": 1798515549.6051285,
+    "seen": 1798519278.7261257,
+    "ast_hash": "f6ee9761b0d1122f05f6ab71b02ed17f",
+    "semantic_hash": "f6ee9761b0d1122f05f6ab71b02ed17f"
+  },
+  "src-tauri/gen/schemas/desktop-schema.json": {
+    "mtime": 1798515549.6019444,
+    "seen": 1798519278.7261257,
+    "ast_hash": "753e3c4a03662045bd85c8fbb36fa66e",
+    "semantic_hash": "753e3c4a03662045bd85c8fbb36fa66e"
+  },
+  "src-tauri/gen/schemas/windows-schema.json": {
+    "mtime": 1798515549.6019444,
+    "seen": 1798519278.7261257,
+    "ast_hash": "753e3c4a03662045bd85c8fbb36fa66e",
+    "semantic_hash": "753e3c4a03662045bd85c8fbb36fa66e"
+  },
+  "src-tauri/src/commands/app.rs": {
+    "mtime": 1798517176.6848454,
+    "seen": 1798519278.7261257,
+    "ast_hash": "4463f30299fea8a16ed05ce2178eb4f8",
+    "semantic_hash": "4463f30299fea8a16ed05ce2178eb4f8"
+  },
+  "src-tauri/src/commands/mod.rs": {
+    "mtime": 1798516481.8386652,
+    "seen": 1798519278.7261257,
+    "ast_hash": "87559990f41b8bd44581b2f66b229d19",
+    "semantic_hash": "87559990f41b8bd44581b2f66b229d19"
+  },
+  "src-tauri/src/commands/query.rs": {
+    "mtime": 1798516482.6943116,
+    "seen": 1798519278.7261257,
+    "ast_hash": "ddb7967a0b0cb534ab84813b1b5a217c",
+    "semantic_hash": "ddb7967a0b0cb534ab84813b1b5a217c"
+  },
+  "src-tauri/src/commands/recovery.rs": {
+    "mtime": 1798516482.8939238,
+    "seen": 1798519278.7261257,
+    "ast_hash": "cc40dcac6f83579a997a20511bc45bdb",
+    "semantic_hash": "cc40dcac6f83579a997a20511bc45bdb"
+  },
+  "src-tauri/src/commands/scan.rs": {
+    "mtime": 1798516507.844624,
+    "seen": 1798519278.7261257,
+    "ast_hash": "86287d6ae18b797c7b4ae2dabcae7ba3",
+    "semantic_hash": "86287d6ae18b797c7b4ae2dabcae7ba3"
+  },
+  "src-tauri/src/commands/volumes.rs": {
+    "mtime": 1798516482.2733357,
+    "seen": 1798519278.7261257,
+    "ast_hash": "0b9c8a66d8c7f8f5916cbdc7bd7dbddb",
+    "semantic_hash": "0b9c8a66d8c7f8f5916cbdc7bd7dbddb"
+  },
+  "src-tauri/src/deelevate.rs": {
+    "mtime": 1798517176.8685553,
+    "seen": 1798519278.7261257,
+    "ast_hash": "9bd73eb290e034b26b42aaae9dcdef52",
+    "semantic_hash": "9bd73eb290e034b26b42aaae9dcdef52"
+  },
+  "src-tauri/src/error.rs": {
+    "mtime": 1798516429.4319446,
+    "seen": 1798519278.7261257,
+    "ast_hash": "c583d6d571be47a330436120524a5eab",
+    "semantic_hash": "c583d6d571be47a330436120524a5eab"
+  },
+  "src-tauri/src/lib.rs": {
+    "mtime": 1798516483.078087,
+    "seen": 1798519278.7261257,
+    "ast_hash": "121e6961a8ab0c6a6ad54785f1ac02a3",
+    "semantic_hash": "121e6961a8ab0c6a6ad54785f1ac02a3"
+  },
+  "src-tauri/src/main.rs": {
+    "mtime": 1798515377.7575958,
+    "seen": 1798519278.7261257,
+    "ast_hash": "daa39e144ba692ea87a2670b1401b4b6",
+    "semantic_hash": "daa39e144ba692ea87a2670b1401b4b6"
+  },
+  "src-tauri/src/portable.rs": {
+    "mtime": 1798516430.1095514,
+    "seen": 1798519278.7261257,
+    "ast_hash": "10cb5b0e4404e31ea0320ded5972736a",
+    "semantic_hash": "10cb5b0e4404e31ea0320ded5972736a"
+  },
+  "src-tauri/src/preview.rs": {
+    "mtime": 1798516429.9467056,
+    "seen": 1798519278.7261257,
+    "ast_hash": "3d5a98d3af204f3a41ad8c1786bccdbd",
+    "semantic_hash": "3d5a98d3af204f3a41ad8c1786bccdbd"
+  },
+  "src-tauri/src/state.rs": {
+    "mtime": 1798516507.6223805,
+    "seen": 1798519278.7261257,
+    "ast_hash": "511c7c88deaaa3a3cdb29311fbe65fef",
+    "semantic_hash": "511c7c88deaaa3a3cdb29311fbe65fef"
+  },
+  "src-tauri/tauri.conf.json": {
+    "mtime": 1798515377.272553,
+    "seen": 1798519278.7261257,
+    "ast_hash": "f1993efc5af7ba0f675b88f87cc3c5bc",
+    "semantic_hash": "f1993efc5af7ba0f675b88f87cc3c5bc"
+  },
+  "ui/package.json": {
+    "mtime": 1798515397.2478456,
+    "seen": 1798519278.7261257,
+    "ast_hash": "949e40556c8bc40dd77f1a45eb569efd",
+    "semantic_hash": "949e40556c8bc40dd77f1a45eb569efd"
+  },
+  "ui/pnpm-workspace.yaml": {
+    "mtime": 1798517745.4049375,
+    "seen": 1798519278.7261257,
+    "ast_hash": "7bb23c19c0343fac40d375bacca550d0",
+    "semantic_hash": "7bb23c19c0343fac40d375bacca550d0"
+  },
+  "ui/src/App.tsx": {
+    "mtime": 1798517177.985945,
+    "seen": 1798519278.7261257,
+    "ast_hash": "bb5619a3a1897a8ff95e29d5e2e50a88",
+    "semantic_hash": "bb5619a3a1897a8ff95e29d5e2e50a88"
+  },
+  "ui/src/components/drives/DriveCard.tsx": {
+    "mtime": 1798516738.7154047,
+    "seen": 1798519278.7261257,
+    "ast_hash": "89cdc4cafbf73956c9ab4ba52e4be473",
+    "semantic_hash": "89cdc4cafbf73956c9ab4ba52e4be473"
+  },
+  "ui/src/components/drives/DriveGrid.tsx": {
+    "mtime": 1798516639.8480275,
+    "seen": 1798519278.7261257,
+    "ast_hash": "732ef203c8b73ac64bac14f609a1a7f4",
+    "semantic_hash": "732ef203c8b73ac64bac14f609a1a7f4"
+  },
+  "ui/src/components/drives/VolumeWarningBanner.tsx": {
+    "mtime": 1798516639.4899914,
+    "seen": 1798519278.7261257,
+    "ast_hash": "1304e89f9434359aafed50354d6b7081",
+    "semantic_hash": "1304e89f9434359aafed50354d6b7081"
+  },
+  "ui/src/components/layout/AppShell.tsx": {
+    "mtime": 1798516639.204636,
+    "seen": 1798519278.7261257,
+    "ast_hash": "6d83ab60ca4b8c671c1be341d3c78e2f",
+    "semantic_hash": "6d83ab60ca4b8c671c1be341d3c78e2f"
+  },
+  "ui/src/components/preview/PreviewDrawer.tsx": {
+    "mtime": 1798517177.8002381,
+    "seen": 1798519278.7261257,
+    "ast_hash": "e02f1f2d7ee7d26ba742a215688e18a7",
+    "semantic_hash": "e02f1f2d7ee7d26ba742a215688e18a7"
+  },
+  "ui/src/components/recovery/RecoveryModal.tsx": {
+    "mtime": 1798517177.5895517,
+    "seen": 1798519278.7261257,
+    "ast_hash": "6feb4e4104bac7f54adfb0af19e40ba8",
+    "semantic_hash": "6feb4e4104bac7f54adfb0af19e40ba8"
+  },
+  "ui/src/components/scan/FileTable.tsx": {
+    "mtime": 1798517177.2176085,
+    "seen": 1798519278.7261257,
+    "ast_hash": "774b0d277deed9a51c847ff37d6159d9",
+    "semantic_hash": "774b0d277deed9a51c847ff37d6159d9"
+  },
+  "ui/src/components/scan/FilterSidebar.tsx": {
+    "mtime": 1798516707.7119257,
+    "seen": 1798519278.7261257,
+    "ast_hash": "bd4e1cc6c93e22cc1a66ebbc47da175f",
+    "semantic_hash": "bd4e1cc6c93e22cc1a66ebbc47da175f"
+  },
+  "ui/src/components/scan/HealthBadge.tsx": {
+    "mtime": 1798516640.153021,
+    "seen": 1798519278.7261257,
+    "ast_hash": "1cff62f868a8ce95e73e02cd82565d5e",
+    "semantic_hash": "1cff62f868a8ce95e73e02cd82565d5e"
+  },
+  "ui/src/components/scan/ScanToolbar.tsx": {
+    "mtime": 1798517177.4201612,
+    "seen": 1798519278.7261257,
+    "ast_hash": "2c70a83b31df121b967e528db765b77a",
+    "semantic_hash": "2c70a83b31df121b967e528db765b77a"
+  },
+  "ui/src/i18n/en.json": {
+    "mtime": 1798516599.9591267,
+    "seen": 1798519278.7261257,
+    "ast_hash": "660620b963f465d6c979d14b4eccc01a",
+    "semantic_hash": "660620b963f465d6c979d14b4eccc01a"
+  },
+  "ui/src/i18n/index.ts": {
+    "mtime": 1798516600.1596696,
+    "seen": 1798519278.7261257,
+    "ast_hash": "cd8a9959fbd59ebaeee4a1b9caec84b1",
+    "semantic_hash": "cd8a9959fbd59ebaeee4a1b9caec84b1"
+  },
+  "ui/src/i18n/vi.json": {
+    "mtime": 1798516599.7639315,
+    "seen": 1798519278.7261257,
+    "ast_hash": "7678ca1a81dc9c9163b6248f81b27803",
+    "semantic_hash": "7678ca1a81dc9c9163b6248f81b27803"
+  },
+  "ui/src/index.css": {
+    "mtime": 1798516600.8743997,
+    "seen": 1798519278.7261257,
+    "ast_hash": "ad6ce79633e0f3534083da77861e4028",
+    "semantic_hash": "ad6ce79633e0f3534083da77861e4028"
+  },
+  "ui/src/lib/formatters.ts": {
+    "mtime": 1798516600.462569,
+    "seen": 1798519278.7261257,
+    "ast_hash": "2269aa5fd3fb28c4b8a7dc90c12af79e",
+    "semantic_hash": "2269aa5fd3fb28c4b8a7dc90c12af79e"
+  },
+  "ui/src/lib/preview-url.ts": {
+    "mtime": 1798516483.732719,
+    "seen": 1798519278.7261257,
+    "ast_hash": "77152989d938700b9eda0613bd786fe8",
+    "semantic_hash": "77152989d938700b9eda0613bd786fe8"
+  },
+  "ui/src/lib/tauri-api.ts": {
+    "mtime": 1798516483.495348,
+    "seen": 1798519278.7261257,
+    "ast_hash": "8df81a46fee25cada5bb6726d4d2adfc",
+    "semantic_hash": "8df81a46fee25cada5bb6726d4d2adfc"
+  },
+  "ui/src/main.tsx": {
+    "mtime": 1798515398.199776,
+    "seen": 1798519278.7261257,
+    "ast_hash": "87a14170fb160b764721b7e71785aa8c",
+    "semantic_hash": "87a14170fb160b764721b7e71785aa8c"
+  },
+  "ui/src/store/recovery-store.ts": {
+    "mtime": 1798516600.651615,
+    "seen": 1798519278.7261257,
+    "ast_hash": "66ed7f143da6db99c4031cc55df3c604",
+    "semantic_hash": "66ed7f143da6db99c4031cc55df3c604"
+  },
+  "ui/src/types/ipc.ts": {
+    "mtime": 1798516483.2828074,
+    "seen": 1798519278.7261257,
+    "ast_hash": "bf3bd546a4b957f61774698fc5c2e402",
+    "semantic_hash": "bf3bd546a4b957f61774698fc5c2e402"
+  },
+  "ui/tsconfig.json": {
+    "mtime": 1798515397.5151968,
+    "seen": 1798519278.7261257,
+    "ast_hash": "aadb02862344095776d7990d64a854c1",
+    "semantic_hash": "aadb02862344095776d7990d64a854c1"
+  },
+  "ui/vite.config.ts": {
+    "mtime": 1798515397.7790284,
+    "seen": 1798519278.7261257,
+    "ast_hash": "5995ada307b9b462356593566ebdcaf6",
+    "semantic_hash": "5995ada307b9b462356593566ebdcaf6"
+  },
+  ".archify/architecture-trecovery-mvp-20261229-112402/trecovery-mvp.html": {
+    "mtime": 1798518552.1596704,
+    "seen": 1798519278.7261257,
+    "ast_hash": "ffef9e0635ae289d2e78ec562eb17927",
+    "semantic_hash": "ffef9e0635ae289d2e78ec562eb17927"
+  },
+  "README.md": {
+    "mtime": 1798516739.2875223,
+    "seen": 1798519278.7261257,
+    "ast_hash": "e6c6340344f2a627eb2702a8b3d4b1c0",
+    "semantic_hash": "e6c6340344f2a627eb2702a8b3d4b1c0"
+  },
+  "docs/deployment-guide.md": {
+    "mtime": 1798516739.115538,
+    "seen": 1798519278.7261257,
+    "ast_hash": "c48c9e652b8ef983a20c76d5a61714a5",
+    "semantic_hash": "c48c9e652b8ef983a20c76d5a61714a5"
+  },
+  "docs/journals/261229-1035-trecovery-mvp-v1-implementation.md": {
+    "mtime": 1798517244.5766585,
+    "seen": 1798519278.7261257,
+    "ast_hash": "08d5e3ae42810b1ab9350edbfc1514c7",
+    "semantic_hash": "08d5e3ae42810b1ab9350edbfc1514c7"
+  },
+  "ui/index.html": {
+    "mtime": 1798515397.9894643,
+    "seen": 1798519278.7261257,
+    "ast_hash": "6fceb61bbded4221869ca8868b815445",
+    "semantic_hash": "6fceb61bbded4221869ca8868b815445"
+  },
+  "src-tauri/icons/icon.png": {
+    "mtime": 1798515400.7347853,
+    "seen": 1798519278.7261257,
+    "ast_hash": "118d205230460ba13acb9a995a48e438",
+    "semantic_hash": "118d205230460ba13acb9a995a48e438"
+  }
+}
