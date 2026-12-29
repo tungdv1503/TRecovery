@@ -86,7 +86,7 @@ fn exfat_traverses_nofatchain_zero_live_dir_recovers_contiguous_and_caps_fragmen
     }
 
     // Root directory (cluster 3): Allocation Bitmap entry (0x81) + live multi-cluster folder "Docs" (NoFatChain=0)
-    let root_off = heap_off + (3 - 2) * CLUSTER;
+    let root_off = heap_off + CLUSTER;
     let mut alloc_e = [0u8; 32];
     alloc_e[0] = 0x81;
     alloc_e[20..24].copy_from_slice(&2u32.to_le_bytes());

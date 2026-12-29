@@ -16,6 +16,7 @@ export type RecoveryHealth =
 export type SortField = "Name" | "Path" | "Size" | "ModifiedAt" | "Health";
 export type SortDir = "Asc" | "Desc";
 export type PreviewKind = "image" | "text" | "none";
+export type ScanMode = "QuickScan" | "DeepCarve";
 
 export interface ApiError {
   code: string;
@@ -61,6 +62,7 @@ export interface ScanProgress {
 
 export interface ScanSummary {
   session_id: number;
+  mode: ScanMode;
   total_found: number;
   category_counts: CategoryStats;
   cancelled: boolean;

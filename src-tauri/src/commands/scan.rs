@@ -10,11 +10,12 @@ use tauri::State;
 use trecovery_core::fs::types::{CategoryStats, ScanProgress};
 use trecovery_core::index::ScanSession;
 use trecovery_core::io::{AlignedReader, VolumeReader};
-use trecovery_core::scanner::{QuickScanDispatcher, ScanEngine};
+use trecovery_core::scanner::{run_scan, ScanMode};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ScanSummary {
     pub session_id: u64,
+    pub mode: ScanMode,
     pub total_found: u64,
     pub category_counts: CategoryStats,
     pub cancelled: bool,
@@ -24,9 +25,11 @@ pub struct ScanSummary {
 #[tauri::command]
 pub async fn start_scan(
     volume_guid: String,
+    mode: Option<ScanMode>,
     on_event: Channel<ScanProgress>,
     state: State<'_, AppState>,
 ) -> ApiResult<ScanSummary> {
+    let scan_mode = mode.unwrap_or(ScanMode::QuickScan);
     // Strictly validate `volume_guid` against server-side allowlist from `list_volumes()`.
     let volume_info = {
         let allow = state.allowed_volumes.read().await;
@@ -92,7 +95,7 @@ pub async fn start_scan(
             ));
         };
 
-        let output = QuickScanDispatcher.scan(Arc::clone(&reader), cancel_worker, &|progress| {
+        let output = run_scan(scan_mode, Arc::clone(&reader), cancel_worker, &|progress| {
             let _ = on_event.send(progress);
         })?;
         Ok::<_, trecovery_core::RecoveryError>((reader, ScanSession::from_output(output)))
@@ -113,6 +116,7 @@ pub async fn start_scan(
 
     let summary = ScanSummary {
         session_id,
+        mode: scan_mode,
         total_found: session.len() as u64,
         category_counts: session.category_counts(),
         cancelled: session.cancelled,

@@ -1,4 +1,4 @@
-import { Play, RefreshCw } from "lucide-react";
+import { Play, RefreshCw, SearchCheck, Zap } from "lucide-react";
 import { useT } from "../../i18n";
 import { useRecoveryStore } from "../../store/recovery-store";
 import { DriveCard } from "./DriveCard";
@@ -17,12 +17,20 @@ export function DriveGrid({ onRefresh, onStartScan }: DriveGridProps) {
   const volumeError = useRecoveryStore((s) => s.volumeError);
   const selectedVolume = useRecoveryStore((s) => s.selectedVolume);
   const selectVolume = useRecoveryStore((s) => s.selectVolume);
+  const scanMode = useRecoveryStore((s) => s.scanMode);
+  const setScanMode = useRecoveryStore((s) => s.setScanMode);
 
-  const canScan =
+  const isKnownFs =
     selectedVolume !== null &&
     (selectedVolume.filesystem === "Ntfs" ||
       selectedVolume.filesystem === "Fat32" ||
       selectedVolume.filesystem === "ExFat");
+
+  // Deep Scan works even on RAW/formatted (Unknown) volumes, while BitLockerLocked stays blocked.
+  const canScan =
+    selectedVolume !== null &&
+    selectedVolume.filesystem !== "BitLockerLocked" &&
+    (scanMode === "DeepCarve" || isKnownFs);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-y-auto px-6 py-6">
@@ -69,12 +77,58 @@ export function DriveGrid({ onRefresh, onStartScan }: DriveGridProps) {
         </div>
       )}
 
-      <div className="mt-auto flex justify-end border-t border-slate-800/80 pt-5">
+      <div className="mt-auto flex flex-col gap-3 border-t border-slate-800/80 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setScanMode("QuickScan")}
+            className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition ${
+              scanMode === "QuickScan"
+                ? "border-emerald-500/70 bg-emerald-500/10"
+                : "border-slate-800 bg-slate-900/60 hover:border-slate-700"
+            }`}
+          >
+            <Zap
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                scanMode === "QuickScan" ? "text-emerald-400" : "text-slate-400"
+              }`}
+            />
+            <div>
+              <p className="text-xs font-semibold text-slate-100">{t("drives.mode.quickTitle")}</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                {t("drives.mode.quickDesc")}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setScanMode("DeepCarve")}
+            className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition ${
+              scanMode === "DeepCarve"
+                ? "border-sky-500/70 bg-sky-500/10"
+                : "border-slate-800 bg-slate-900/60 hover:border-slate-700"
+            }`}
+          >
+            <SearchCheck
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                scanMode === "DeepCarve" ? "text-sky-400" : "text-slate-400"
+              }`}
+            />
+            <div>
+              <p className="text-xs font-semibold text-slate-100">{t("drives.mode.deepTitle")}</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                {t("drives.mode.deepDesc")}
+              </p>
+            </div>
+          </button>
+        </div>
+
         <button
           type="button"
           disabled={!canScan}
           onClick={onStartScan}
-          className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
         >
           <Play className="h-4 w-4 fill-current" />
           {t("drives.scanAction")}

@@ -8,7 +8,7 @@ use trecovery_core::io::{
     normalize_volume_guid, strip_trailing_backslash, AlignedReader, ImageVolumeReader, VolumeReader,
 };
 use trecovery_core::recovery::recover_entries;
-use trecovery_core::scanner::{QuickScanDispatcher, ScanEngine};
+use trecovery_core::scanner::{run_scan, ScanMode};
 
 #[derive(Parser)]
 #[command(name = "trecovery-cli", version, about = "Headless CLI harness for TRecovery core engine")]
@@ -24,10 +24,12 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Run Quick Scan on a live volume (`\\.\E:`) or raw disk image (`.img`)
+    /// Run Quick Scan or Deep Scan (File Carving) on a live volume (`\\.\E:`) or disk image (`.img`)
     Scan {
         #[arg(long)]
         target: String,
+        #[arg(long, default_value = "quick")]
+        mode: String,
         #[arg(long, default_value_t = 50)]
         limit: usize,
     },
@@ -35,6 +37,8 @@ enum Commands {
     Recover {
         #[arg(long)]
         target: String,
+        #[arg(long, default_value = "quick")]
+        mode: String,
         #[arg(long, value_delimiter = ',')]
         ids: Vec<u32>,
         #[arg(long)]
@@ -42,6 +46,16 @@ enum Commands {
         #[arg(long, default_value_t = true)]
         preserve_tree: bool,
     },
+}
+
+fn parse_mode(raw: &str) -> std::result::Result<ScanMode, String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "quick" | "quick-scan" | "quick_scan" | "quickscan" => Ok(ScanMode::QuickScan),
+        "deep" | "carve" | "deep-carve" | "deep_carve" | "deepcarve" => Ok(ScanMode::DeepCarve),
+        other => Err(format!(
+            "Invalid --mode '{other}'. Expected 'quick' or 'deep'."
+        )),
+    }
 }
 
 fn open_target(target: &str) -> trecovery_core::Result<Arc<dyn VolumeReader>> {
@@ -96,16 +110,31 @@ fn main() {
                 std::process::exit(1);
             }
         },
-        Commands::Scan { target, limit } => match open_target(&target) {
+        Commands::Scan {
+            target,
+            mode,
+            limit,
+        } => {
+            let scan_mode = match parse_mode(&mode) {
+                Ok(m) => m,
+                Err(err) => {
+                    eprintln!("{err}");
+                    std::process::exit(2);
+                }
+            };
+            match open_target(&target) {
             Ok(reader) => {
                 let cancel = Arc::new(AtomicBool::new(false));
-                match QuickScanDispatcher.scan(reader, cancel, &|_| {}) {
+                match run_scan(scan_mode, reader, cancel, &|_| {}) {
                     Ok(output) => {
                         let session = ScanSession::from_output(output);
                         let page = session.query(&FilterCriteria::default(), SortSpec::default(), 0, limit);
                         println!(
-                            "Found {} deleted files ({} bytes total, bad_sectors={}):",
-                            page.total_matched, page.total_matched_bytes, session.bad_sector_warnings
+                            "[{:?}] Found {} files ({} bytes total, bad_sectors={}):",
+                            scan_mode,
+                            page.total_matched,
+                            page.total_matched_bytes,
+                            session.bad_sector_warnings
                         );
                         for item in page.items {
                             println!(
@@ -124,17 +153,26 @@ fn main() {
                 eprintln!("Cannot open target '{target}': {err}");
                 std::process::exit(1);
             }
-        },
+        }
+        }
         Commands::Recover {
             target,
+            mode,
             ids,
             out,
             preserve_tree,
-        } => match open_target(&target) {
+        } => {
+            let scan_mode = match parse_mode(&mode) {
+                Ok(m) => m,
+                Err(err) => {
+                    eprintln!("{err}");
+                    std::process::exit(2);
+                }
+            };
+            match open_target(&target) {
             Ok(reader) => {
                 let cancel = Arc::new(AtomicBool::new(false));
-                let output = match QuickScanDispatcher.scan(reader.clone(), cancel.clone(), &|_| {})
-                {
+                let output = match run_scan(scan_mode, reader.clone(), cancel.clone(), &|_| {}) {
                     Ok(o) => o,
                     Err(err) => {
                         eprintln!("Scan failed: {err}");
@@ -181,6 +219,7 @@ fn main() {
                 eprintln!("Cannot open target '{target}': {err}");
                 std::process::exit(1);
             }
-        },
+        }
+        }
     }
 }

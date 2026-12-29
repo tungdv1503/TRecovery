@@ -90,7 +90,9 @@ export function DriveCard({ volume, selected, onSelect }: DriveCardProps) {
               total: formatBytes(volume.total_bytes),
             })}
           </span>
-          {!isSupported && <span className="text-rose-400">{t("drives.unsupported")}</span>}
+          {!isSupported && !isBitLocker && (
+            <span className="text-amber-400">{t("drives.unsupported")}</span>
+          )}
         </div>
       </div>
     </button>

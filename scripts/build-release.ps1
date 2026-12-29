@@ -31,7 +31,7 @@ try {
 
     if (-not $SkipInstallers) {
         Write-Host "==> [3/6] Building Windows Installers (NSIS .exe + WiX .msi)..." -ForegroundColor Cyan
-        pnpm tauri build --bundles nsis,msi
+        pnpm tauri build --bundles nsis msi
         if ($LASTEXITCODE -ne 0) { throw "tauri installer build failed" }
 
         Get-ChildItem "target\release\bundle\nsis\*.exe","target\release\bundle\msi\*.msi" -ErrorAction SilentlyContinue |
@@ -39,7 +39,7 @@ try {
     }
 
     Write-Host "==> [4/6] Building standalone Portable executable (--features portable)..." -ForegroundColor Cyan
-    pnpm tauri build --no-bundle -- --features portable
+    pnpm tauri build --no-bundle --features portable
     if ($LASTEXITCODE -ne 0) { throw "portable build failed" }
 
     $PortableSrc = Join-Path $RepoRoot "target\release\TRecovery.exe"

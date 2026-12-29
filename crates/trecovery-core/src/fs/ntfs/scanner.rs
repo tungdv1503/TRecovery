@@ -4,7 +4,10 @@ use crate::error::{RecoveryError, Result};
 use crate::fs::ntfs::bitmap::NtfsClusterBitmap;
 use crate::fs::ntfs::boot_sector::NtfsBootSector;
 use crate::fs::ntfs::data_runs::validate_mft_runs;
-use crate::fs::ntfs::mft_record::parse_mft_record;
+use crate::fs::ntfs::mft_record::{
+    parse_attribute_list_data_records, parse_extension_data_extents, parse_mft_record,
+    AttrListParseResult, AttributeListSource, DataExtent, ExtensionDataResult,
+};
 use crate::fs::types::{
     ByteRun, CategoryStats, DirTable, FileDataLocation, FileEntry, RecoveryHealth, ScanOutput,
     ScanProgress,
@@ -117,8 +120,9 @@ pub fn scan_ntfs(
                         process_record(
                             record_index,
                             slice,
+                            reader.as_ref(),
+                            &mft_runs,
                             &boot,
-                            reader.volume_size(),
                             bitmap.as_ref(),
                             &mut dir_map,
                             &mut pending_files,
@@ -147,8 +151,9 @@ pub fn scan_ntfs(
                                 process_record(
                                     record_index,
                                     &mut single,
+                                    reader.as_ref(),
+                                    &mft_runs,
                                     &boot,
-                                    reader.volume_size(),
                                     bitmap.as_ref(),
                                     &mut dir_map,
                                     &mut pending_files,
@@ -285,14 +290,16 @@ fn resolve_logical_offset(runs: &[ByteRun], logical_offset: u64) -> Option<u64> 
 fn process_record(
     record_index: u64,
     slice: &mut [u8],
+    reader: &dyn VolumeReader,
+    mft_runs: &[ByteRun],
     boot: &NtfsBootSector,
-    volume_size: u64,
     bitmap: Option<&NtfsClusterBitmap>,
     dir_map: &mut HashMap<u64, DirMeta>,
     pending_files: &mut Vec<PendingEntry>,
     category_counts: &mut CategoryStats,
 ) {
-    let Ok(Some(parsed)) = parse_mft_record(slice, boot.bytes_per_cluster, volume_size) else {
+    let Ok(Some(parsed)) = parse_mft_record(slice, boot.bytes_per_cluster, reader.volume_size())
+    else {
         return;
     };
 
@@ -320,7 +327,26 @@ fn process_record(
         return;
     }
 
-    let Some(data_location) = parsed.data_location else {
+    // Resolve NTFS $ATTRIBUTE_LIST (0x20) multi-extent $DATA streams in strict VCN order.
+    let (mut file_size, mut data_location) = (parsed.file_size, parsed.data_location);
+    if parsed.needs_attr_list_stitch {
+        if let Some(ref al_src) = parsed.attribute_list {
+            if let Some((stitched_size, stitched_loc)) = stitch_attribute_list_data(
+                record_index,
+                parsed.sequence_number,
+                al_src,
+                &parsed.base_data_extents,
+                reader,
+                mft_runs,
+                boot,
+            ) {
+                file_size = stitched_size;
+                data_location = Some(stitched_loc);
+            }
+        }
+    }
+
+    let Some(data_location) = data_location else {
         return;
     };
 
@@ -343,12 +369,199 @@ fn process_record(
         name: fname.name,
         parent_index: fname.parent_mft_index,
         parent_sequence: fname.parent_sequence,
-        size: parsed.file_size,
+        size: file_size,
         modified_at: parsed.modified_at,
         health,
         health_note,
         data_location,
     });
+}
+
+const MAX_ATTR_LIST_BYTES: usize = 256 * 1024;
+
+/// Resolves extension MFT records referenced by `$ATTRIBUTE_LIST (0x20)` (depth=1, max 64 records),
+/// validates sequence numbers and strict VCN continuity (no gaps, duplicates, or overlaps),
+/// and merges their `ByteRuns` cleanly (or returns `Unsupported` if any extent is missing/corrupt).
+fn stitch_attribute_list_data(
+    base_record_index: u64,
+    base_sequence: u16,
+    al_src: &AttributeListSource,
+    base_extents: &[DataExtent],
+    reader: &dyn VolumeReader,
+    mft_runs: &[ByteRun],
+    boot: &NtfsBootSector,
+) -> Option<(u64, FileDataLocation)> {
+    if al_src.size > MAX_ATTR_LIST_BYTES as u64 {
+        return Some((
+            0,
+            FileDataLocation::Unsupported {
+                reason: "NTFS $ATTRIBUTE_LIST exceeds 256 KB safety limit".into(),
+            },
+        ));
+    }
+    let target_len = al_src.size as usize;
+    let mut al_bytes = Vec::with_capacity(target_len);
+    match &al_src.location {
+        FileDataLocation::Inline(b) => {
+            al_bytes.extend_from_slice(&b[..b.len().min(target_len)]);
+        }
+        FileDataLocation::ByteRuns(runs) => {
+            let mut rem = target_len;
+            for r in runs {
+                if rem == 0 {
+                    break;
+                }
+                let take = (r.byte_len.min(rem as u64)) as usize;
+                let start = al_bytes.len();
+                al_bytes.resize(start + take, 0);
+                if let Some(off) = r.disk_offset {
+                    if reader.read_exact_at(off, &mut al_bytes[start..start + take]).is_err() {
+                        return None;
+                    }
+                }
+                rem -= take;
+            }
+        }
+        FileDataLocation::Unsupported { .. } => return None,
+    }
+
+    let ext_refs = match parse_attribute_list_data_records(&al_bytes) {
+        AttrListParseResult::Records(recs) if !recs.is_empty() => recs,
+        AttrListParseResult::Truncated => {
+            return Some((
+                0,
+                FileDataLocation::Unsupported {
+                    reason: "NTFS $ATTRIBUTE_LIST exceeds 64 extension records".into(),
+                },
+            ));
+        }
+        _ => return None,
+    };
+
+    let mut all_extents: Vec<DataExtent> = base_extents.to_vec();
+    let mut ext_buf = vec![0u8; boot.mft_record_size];
+
+    for ext_ref in ext_refs {
+        if ext_ref.mft_index == base_record_index {
+            continue;
+        }
+        let logical_off = ext_ref.mft_index.checked_mul(boot.mft_record_size as u64)?;
+        let disk_off = resolve_logical_offset(mft_runs, logical_off)?;
+        if reader.read_exact_at(disk_off, &mut ext_buf).is_err() {
+            return Some((
+                0,
+                FileDataLocation::Unsupported {
+                    reason: "NTFS $ATTRIBUTE_LIST extension record could not be read".into(),
+                },
+            ));
+        }
+        match parse_extension_data_extents(
+            &mut ext_buf,
+            base_record_index,
+            base_sequence,
+            ext_ref.sequence_number,
+            boot.bytes_per_cluster,
+            reader.volume_size(),
+        ) {
+            Ok(ExtensionDataResult::NonResident(mut exts)) => {
+                if exts.is_empty() {
+                    return Some((
+                        0,
+                        FileDataLocation::Unsupported {
+                            reason: "NTFS $ATTRIBUTE_LIST extension record missing $DATA".into(),
+                        },
+                    ));
+                }
+                all_extents.append(&mut exts);
+            }
+            Ok(ExtensionDataResult::Resident(bytes)) => {
+                let len = bytes.len() as u64;
+                return Some((len, FileDataLocation::Inline(bytes)));
+            }
+            Ok(ExtensionDataResult::MismatchedBase) => {
+                return Some((
+                    0,
+                    FileDataLocation::Unsupported {
+                        reason: "NTFS $ATTRIBUTE_LIST extension record was overwritten or reused"
+                            .into(),
+                    },
+                ));
+            }
+            Ok(ExtensionDataResult::Unsupported(reason)) => {
+                return Some((0, FileDataLocation::Unsupported { reason }));
+            }
+            Err(_) => return None,
+        }
+    }
+
+    // Filter out empty placeholder extents (highest_vcn == u64::MAX with no runs)
+    all_extents.retain(|e| !(e.highest_vcn == u64::MAX && e.runs.is_empty()));
+    if all_extents.is_empty() {
+        return None;
+    }
+
+    all_extents.sort_by_key(|e| e.lowest_vcn);
+    if all_extents[0].lowest_vcn != 0 {
+        return Some((
+            0,
+            FileDataLocation::Unsupported {
+                reason: "NTFS $ATTRIBUTE_LIST missing starting VCN 0 extent".into(),
+            },
+        ));
+    }
+    let real_size = all_extents[0].real_size;
+
+    let mut merged_runs = Vec::new();
+    let mut expected_vcn: u64 = 0;
+    let mut total_run_bytes: u64 = 0;
+
+    for ext in all_extents {
+        // Strict VCN continuity check: rejects gaps, duplicates, and overlapping extents!
+        if ext.lowest_vcn != expected_vcn {
+            return Some((
+                real_size,
+                FileDataLocation::Unsupported {
+                    reason: "NTFS $ATTRIBUTE_LIST has missing or overlapping VCN extents".into(),
+                },
+            ));
+        }
+        let mut ext_bytes: u64 = 0;
+        for r in &ext.runs {
+            ext_bytes = ext_bytes.checked_add(r.byte_len)?;
+        }
+        if !ext_bytes.is_multiple_of(boot.bytes_per_cluster) {
+            return None;
+        }
+        let run_clusters = ext_bytes / boot.bytes_per_cluster;
+        if ext.highest_vcn != u64::MAX {
+            let declared_clusters = ext
+                .highest_vcn
+                .checked_sub(ext.lowest_vcn)?
+                .checked_add(1)?;
+            if run_clusters != declared_clusters {
+                return Some((
+                    real_size,
+                    FileDataLocation::Unsupported {
+                        reason: "NTFS $ATTRIBUTE_LIST extent cluster count mismatch".into(),
+                    },
+                ));
+            }
+        }
+        expected_vcn = expected_vcn.checked_add(run_clusters)?;
+        total_run_bytes = total_run_bytes.checked_add(ext_bytes)?;
+        merged_runs.extend(ext.runs);
+    }
+
+    if total_run_bytes < real_size {
+        return Some((
+            real_size,
+            FileDataLocation::Unsupported {
+                reason: "NTFS $ATTRIBUTE_LIST stitched runs shorter than file size".into(),
+            },
+        ));
+    }
+
+    Some((real_size, FileDataLocation::ByteRuns(merged_runs)))
 }
 
 fn resolve_dir_idx(

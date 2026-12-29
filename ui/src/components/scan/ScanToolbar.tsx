@@ -14,6 +14,7 @@ export function ScanToolbar({ onStopScan, onRescan }: ScanToolbarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
 
   const selectedVolume = useRecoveryStore((s) => s.selectedVolume);
+  const scanMode = useRecoveryStore((s) => s.scanMode);
   const scanStatus = useRecoveryStore((s) => s.scanStatus);
   const scanProgress = useRecoveryStore((s) => s.scanProgress);
   const badSectorWarnings = useRecoveryStore((s) => s.badSectorWarnings);
@@ -76,7 +77,7 @@ export function ScanToolbar({ onStopScan, onRescan }: ScanToolbarProps) {
         <div className="flex items-center gap-3">
           <span className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-200">
             {selectedVolume?.mount_points[0] ?? selectedVolume?.device_path} ·{" "}
-            {selectedVolume?.filesystem}
+            {selectedVolume?.filesystem} · {t(`scan.mode.${scanMode}`)}
           </span>
 
           <div className="text-xs text-slate-300 tabular-nums">

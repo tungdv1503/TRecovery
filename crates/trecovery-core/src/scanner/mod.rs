@@ -1,4 +1,8 @@
-//! Pluggable `ScanEngine` trait (with Phase 2 Deep Carving extension slot) and boot-sector dispatcher.
+//! Pluggable `ScanEngine` trait, Quick Scan dispatcher, and Deep Scan (File Carving) engine.
+
+pub mod carver;
+
+pub use carver::DeepCarveEngine;
 
 use crate::diagnostics::FilesystemType;
 use crate::error::{RecoveryError, Result};
@@ -7,17 +11,19 @@ use crate::fs::fat32::scan_fat32;
 use crate::fs::ntfs::scan_ntfs;
 use crate::fs::types::{ScanOutput, ScanProgress};
 use crate::io::VolumeReader;
+use serde::{Deserialize, Serialize};
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
-/// Scan execution mode. `DeepCarve` is reserved as the Phase 2 file-carving plug-in boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Scan execution mode selectable from CLI and Desktop UI.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ScanMode {
+    #[default]
     QuickScan,
     DeepCarve,
 }
 
-/// Pluggable scan engine contract implemented by Quick Scan and future Deep Carving scanners.
+/// Pluggable scan engine contract implemented by Quick Scan and Deep Carving scanners.
 pub trait ScanEngine: Send + Sync {
     fn mode(&self) -> ScanMode;
     fn scan(
@@ -26,6 +32,19 @@ pub trait ScanEngine: Send + Sync {
         cancel: Arc<AtomicBool>,
         on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
     ) -> Result<ScanOutput>;
+}
+
+/// Runs either Quick Scan (filesystem metadata) or Deep Scan (sector-level Magic Bytes carving).
+pub fn run_scan(
+    mode: ScanMode,
+    reader: Arc<dyn VolumeReader>,
+    cancel: Arc<AtomicBool>,
+    on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
+) -> Result<ScanOutput> {
+    match mode {
+        ScanMode::QuickScan => QuickScanDispatcher.scan(reader, cancel, on_progress),
+        ScanMode::DeepCarve => DeepCarveEngine.scan(reader, cancel, on_progress),
+    }
 }
 
 /// Sniffs sector 0 of `reader` to detect the active filesystem cleanly.

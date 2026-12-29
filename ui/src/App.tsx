@@ -12,6 +12,7 @@ import { useRecoveryStore } from "./store/recovery-store";
 export default function App() {
   const view = useRecoveryStore((s) => s.view);
   const selectedVolume = useRecoveryStore((s) => s.selectedVolume);
+  const scanMode = useRecoveryStore((s) => s.scanMode);
   const scanError = useRecoveryStore((s) => s.scanError);
   const setAppStatus = useRecoveryStore((s) => s.setAppStatus);
   const setVolumes = useRecoveryStore((s) => s.setVolumes);
@@ -47,7 +48,7 @@ export default function App() {
     const runId = ++scanRunIdRef.current;
     beginScanState(selectedVolume);
     try {
-      const summary = await startScan(selectedVolume.volume_guid, (p) => {
+      const summary = await startScan(selectedVolume.volume_guid, scanMode, (p) => {
         if (scanRunIdRef.current === runId && useRecoveryStore.getState().view === "scan") {
           updateScanProgress(p);
         }
@@ -71,6 +72,7 @@ export default function App() {
     }
   }, [
     selectedVolume,
+    scanMode,
     beginScanState,
     updateScanProgress,
     completeScanState,

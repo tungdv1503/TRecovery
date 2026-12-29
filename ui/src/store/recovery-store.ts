@@ -4,6 +4,7 @@ import type {
   CategoryStats,
   FilterCriteria,
   QueryItem,
+  ScanMode,
   ScanProgress,
   SelectionSpec,
   SortSpec,
@@ -47,6 +48,7 @@ interface RecoveryStore {
 
   view: "drives" | "scan";
   selectedVolume: VolumeInfo | null;
+  scanMode: ScanMode;
 
   sessionId: number | null;
   scanStatus: "idle" | "scanning" | "completed" | "cancelled" | "error";
@@ -72,6 +74,7 @@ interface RecoveryStore {
   setLoadingVolumes: (loading: boolean) => void;
   setVolumeError: (err: string | null) => void;
   selectVolume: (v: VolumeInfo | null) => void;
+  setScanMode: (mode: ScanMode) => void;
 
   resetSessionState: (newSessionId: number | null) => void;
   enterDriveSelection: () => Promise<void>;
@@ -117,6 +120,7 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
 
   view: "drives",
   selectedVolume: null,
+  scanMode: "QuickScan",
 
   sessionId: null,
   scanStatus: "idle",
@@ -138,10 +142,18 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
   recoveryModalOpen: false,
 
   setAppStatus: (appStatus) => set({ appStatus }),
-  setVolumes: (volumes) => set({ volumes, volumeError: null }),
+  setVolumes: (volumes) =>
+    set((s) => ({
+      volumes,
+      volumeError: null,
+      selectedVolume: s.selectedVolume
+        ? (volumes.find((v) => v.volume_guid === s.selectedVolume?.volume_guid) ?? null)
+        : null,
+    })),
   setLoadingVolumes: (loadingVolumes) => set({ loadingVolumes }),
   setVolumeError: (volumeError) => set({ volumeError }),
   selectVolume: (selectedVolume) => set({ selectedVolume }),
+  setScanMode: (scanMode) => set({ scanMode }),
 
   resetSessionState: (newSessionId) =>
     set((s) => ({
@@ -168,6 +180,7 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
       scanStatus: "idle",
       scanError: null,
       scanProgress: null,
+      badSectorWarnings: 0,
       categoryCounts: EMPTY_STATS,
       filter: { ...DEFAULT_FILTER },
     });

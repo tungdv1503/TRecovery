@@ -8,6 +8,7 @@ import type {
   RecoverRequest,
   RecoveryProgress,
   RecoveryReport,
+  ScanMode,
   ScanProgress,
   ScanSummary,
   SelectionSpec,
@@ -25,12 +26,14 @@ export async function listVolumes(): Promise<VolumeInfo[]> {
 
 export async function startScan(
   volumeGuid: string,
+  mode: ScanMode,
   onProgress: (p: ScanProgress) => void
 ): Promise<ScanSummary> {
   const channel = new Channel<ScanProgress>();
   channel.onmessage = onProgress;
   return invoke<ScanSummary>("start_scan", {
     volumeGuid,
+    mode,
     onEvent: channel,
   });
 }

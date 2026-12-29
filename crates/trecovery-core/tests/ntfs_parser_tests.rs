@@ -313,3 +313,273 @@ fn ntfs_rejects_bitlocker_and_overlapping_mft_runs() {
     }];
     assert!(validate_mft_runs(&sparse, 1024 * 1024).is_err());
 }
+
+fn attr_attribute_list(entries: &[(u32, u64, u64)]) -> Vec<u8> {
+    // Each entry: 32 bytes (attr_type=0..4, entry_len=4..6, name_len=6, lowest_vcn=8..16, file_ref=16..24)
+    let mut payload = Vec::with_capacity(entries.len() * 32);
+    for &(attr_type, lowest_vcn, mft_idx) in entries {
+        let mut e = [0u8; 32];
+        e[0..4].copy_from_slice(&attr_type.to_le_bytes());
+        e[4..6].copy_from_slice(&32u16.to_le_bytes());
+        e[8..16].copy_from_slice(&lowest_vcn.to_le_bytes());
+        e[16..24].copy_from_slice(&mft_idx.to_le_bytes());
+        payload.extend_from_slice(&e);
+    }
+    let total_len = (24 + payload.len()).div_ceil(8) * 8;
+    let mut buf = vec![0u8; total_len];
+    buf[0..4].copy_from_slice(&0x20u32.to_le_bytes());
+    buf[4..8].copy_from_slice(&(total_len as u32).to_le_bytes());
+    buf[8] = 0; // resident
+    buf[16..20].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    buf[20..22].copy_from_slice(&24u16.to_le_bytes());
+    buf[24..24 + payload.len()].copy_from_slice(&payload);
+    buf
+}
+
+fn attr_non_resident_data_vcn(
+    flags: u16,
+    lowest_vcn: u64,
+    highest_vcn: u64,
+    real_size: u64,
+    runlist: &[u8],
+) -> Vec<u8> {
+    let mut buf = attr_non_resident_data(flags, real_size, runlist);
+    buf[16..24].copy_from_slice(&lowest_vcn.to_le_bytes());
+    buf[24..32].copy_from_slice(&highest_vcn.to_le_bytes());
+    buf
+}
+
+#[test]
+fn ntfs_stitches_attribute_list_extension_records_in_vcn_order() {
+    let dir = common::unique_temp_dir("ntfs_attr_list");
+    let total_clusters = 64usize;
+    let mut img = vec![0u8; total_clusters * CLUSTER];
+
+    // Boot sector
+    img[3..11].copy_from_slice(b"NTFS    ");
+    img[0x0B..0x0D].copy_from_slice(&(SECTOR as u16).to_le_bytes());
+    img[0x0D] = (CLUSTER / SECTOR) as u8;
+    let total_sectors = (total_clusters * (CLUSTER / SECTOR)) as u64;
+    img[0x28..0x30].copy_from_slice(&total_sectors.to_le_bytes());
+    img[0x30..0x38].copy_from_slice(&4u64.to_le_bytes());
+    img[0x40] = (-10i8) as u8;
+
+    // $MFT at LCN 4 (8 clusters = 32 records)
+    let rec0 = build_mft_record(
+        1,
+        0x0001,
+        0,
+        &[
+            attr_file_name(5, 5, 3, "$MFT"),
+            attr_non_resident_data(0, (8 * CLUSTER) as u64, &[0x11, 0x08, 0x04]),
+        ],
+    );
+    img[4 * CLUSTER..4 * CLUSTER + MFT_REC].copy_from_slice(&rec0);
+
+    // Record 5: Root "."
+    let rec5 = build_mft_record(5, 0x0003, 0, &[attr_file_name(5, 5, 3, ".")]);
+    img[4 * CLUSTER + 5 * MFT_REC..4 * CLUSTER + 6 * MFT_REC].copy_from_slice(&rec5);
+
+    // Record 6: $Bitmap (all data clusters free)
+    let rec6 = build_mft_record(
+        6,
+        0x0001,
+        0,
+        &[
+            attr_file_name(5, 5, 3, "$Bitmap"),
+            attr_resident_data(None, 0, &[0u8; 8]),
+        ],
+    );
+    img[4 * CLUSTER + 6 * MFT_REC..4 * CLUSTER + 7 * MFT_REC].copy_from_slice(&rec6);
+
+    // Prepare 2-cluster (6000 byte) payload stored out of order:
+    // VCN 0 (first 4096 bytes) at LCN 30 (referenced by extension record 21)
+    // VCN 1 (last 1904 bytes) at LCN 25 (referenced by extension record 20)
+    let payload: Vec<u8> = (0..6000).map(|i| ((i * 19 + 3) & 0xFF) as u8).collect();
+    img[30 * CLUSTER..31 * CLUSTER].copy_from_slice(&payload[0..CLUSTER]);
+    img[25 * CLUSTER..25 * CLUSTER + (6000 - CLUSTER)]
+        .copy_from_slice(&payload[CLUSTER..6000]);
+
+    // Base deleted record 18 has $ATTRIBUTE_LIST pointing to ext records 20 (VCN 1) and 21 (VCN 0)
+    let rec18 = build_mft_record(
+        1,
+        0x0000,
+        0,
+        &[
+            attr_file_name(5, 5, 1, "huge_fragmented.bin"),
+            attr_attribute_list(&[(0x80, 1, 20), (0x80, 0, 21)]),
+        ],
+    );
+    img[4 * CLUSTER + 18 * MFT_REC..4 * CLUSTER + 19 * MFT_REC].copy_from_slice(&rec18);
+
+    // Extension record 20: VCN 1..1 at LCN 25 (base_file_record = 18)
+    let rec20 = build_mft_record(
+        1,
+        0x0000,
+        18,
+        &[attr_non_resident_data_vcn(0, 1, 1, 0, &[0x11, 0x01, 25])],
+    );
+    img[4 * CLUSTER + 20 * MFT_REC..4 * CLUSTER + 21 * MFT_REC].copy_from_slice(&rec20);
+
+    // Extension record 21: VCN 0..0 at LCN 30, real_size = 6000 (base_file_record = 18)
+    let rec21 = build_mft_record(
+        1,
+        0x0000,
+        18,
+        &[attr_non_resident_data_vcn(0, 0, 0, 6000, &[0x11, 0x01, 30])],
+    );
+    img[4 * CLUSTER + 21 * MFT_REC..4 * CLUSTER + 22 * MFT_REC].copy_from_slice(&rec21);
+
+    let img_path = common::write_disk_image(&dir, "ntfs_attr_list.img", &img);
+    let reader: Arc<dyn VolumeReader> = Arc::new(ImageVolumeReader::open(&img_path, 512).unwrap());
+    let output = scan_ntfs(reader.clone(), Arc::new(AtomicBool::new(false)), &|_| {}).unwrap();
+
+    assert_eq!(output.entries.len(), 1);
+    let entry = &output.entries[0];
+    assert_eq!(entry.name.as_ref(), "huge_fragmented.bin");
+    assert_eq!(entry.size, 6000);
+    assert_eq!(entry.health(), RecoveryHealth::Good);
+
+    match &entry.data_location {
+        FileDataLocation::ByteRuns(runs) => {
+            assert_eq!(runs.len(), 2);
+            let mut recovered = Vec::new();
+            for r in runs {
+                let mut tmp = vec![0u8; r.byte_len as usize];
+                reader.read_exact_at(r.disk_offset.unwrap(), &mut tmp).unwrap();
+                recovered.extend_from_slice(&tmp);
+            }
+            recovered.truncate(entry.size as usize);
+            assert_eq!(common::sha256_hex(&recovered), common::sha256_hex(&payload));
+        }
+        other => panic!("expected stitched ByteRuns, got {other:?}"),
+    }
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ntfs_rejects_attribute_list_vcn_gap_and_overwritten_extension_record() {
+    let dir = common::unique_temp_dir("ntfs_attr_list_errors");
+    let total_clusters = 64usize;
+    let mut img = vec![0u8; total_clusters * CLUSTER];
+
+    // Boot sector
+    img[3..11].copy_from_slice(b"NTFS    ");
+    img[0x0B..0x0D].copy_from_slice(&(SECTOR as u16).to_le_bytes());
+    img[0x0D] = (CLUSTER / SECTOR) as u8;
+    let total_sectors = (total_clusters * (CLUSTER / SECTOR)) as u64;
+    img[0x28..0x30].copy_from_slice(&total_sectors.to_le_bytes());
+    img[0x30..0x38].copy_from_slice(&4u64.to_le_bytes());
+    img[0x40] = (-10i8) as u8;
+
+    // $MFT at LCN 4 (8 clusters = 32 records)
+    let rec0 = build_mft_record(
+        1,
+        0x0001,
+        0,
+        &[
+            attr_file_name(5, 5, 3, "$MFT"),
+            attr_non_resident_data(0, (8 * CLUSTER) as u64, &[0x11, 0x08, 0x04]),
+        ],
+    );
+    img[4 * CLUSTER..4 * CLUSTER + MFT_REC].copy_from_slice(&rec0);
+
+    let rec5 = build_mft_record(5, 0x0003, 0, &[attr_file_name(5, 5, 3, ".")]);
+    img[4 * CLUSTER + 5 * MFT_REC..4 * CLUSTER + 6 * MFT_REC].copy_from_slice(&rec5);
+
+    let rec6 = build_mft_record(
+        6,
+        0x0001,
+        0,
+        &[
+            attr_file_name(5, 5, 3, "$Bitmap"),
+            attr_resident_data(None, 0, &[0u8; 8]),
+        ],
+    );
+    img[4 * CLUSTER + 6 * MFT_REC..4 * CLUSTER + 7 * MFT_REC].copy_from_slice(&rec6);
+
+    // Case 1: VCN gap (VCN 0..0 in rec 20, VCN 2..2 in rec 21 — missing VCN 1!) -> must be Unsupported!
+    let rec18 = build_mft_record(
+        1,
+        0x0000,
+        0,
+        &[
+            attr_file_name(5, 5, 1, "gap_file.bin"),
+            attr_attribute_list(&[(0x80, 0, 20), (0x80, 2, 21)]),
+        ],
+    );
+    img[4 * CLUSTER + 18 * MFT_REC..4 * CLUSTER + 19 * MFT_REC].copy_from_slice(&rec18);
+    let rec20 = build_mft_record(
+        1,
+        0x0000,
+        18,
+        &[attr_non_resident_data_vcn(0, 0, 0, 10000, &[0x11, 0x01, 30])],
+    );
+    img[4 * CLUSTER + 20 * MFT_REC..4 * CLUSTER + 21 * MFT_REC].copy_from_slice(&rec20);
+    let rec21 = build_mft_record(
+        1,
+        0x0000,
+        18,
+        &[attr_non_resident_data_vcn(0, 2, 2, 0, &[0x11, 0x01, 32])],
+    );
+    img[4 * CLUSTER + 21 * MFT_REC..4 * CLUSTER + 22 * MFT_REC].copy_from_slice(&rec21);
+
+    // Case 2: Reused/overwritten extension record (base_record points to 99 instead of 22!) -> must be Unsupported!
+    let rec22 = build_mft_record(
+        2,
+        0x0000,
+        0,
+        &[
+            attr_file_name(5, 5, 1, "reused_ext.bin"),
+            attr_attribute_list(&[(0x80, 0, 23)]),
+        ],
+    );
+    img[4 * CLUSTER + 22 * MFT_REC..4 * CLUSTER + 23 * MFT_REC].copy_from_slice(&rec22);
+    let rec23 = build_mft_record(
+        5,
+        0x0000,
+        99, // wrong base record!
+        &[attr_non_resident_data_vcn(0, 0, 0, 4096, &[0x11, 0x01, 35])],
+    );
+    img[4 * CLUSTER + 23 * MFT_REC..4 * CLUSTER + 24 * MFT_REC].copy_from_slice(&rec23);
+
+    // Case 3: Resident $DATA stored inside an extension record -> must recover inline cleanly!
+    let ext_resident_payload = b"resident-data-inside-extension-record";
+    let rec24 = build_mft_record(
+        3,
+        0x0000,
+        0,
+        &[
+            attr_file_name(5, 5, 1, "ext_resident.txt"),
+            attr_attribute_list(&[(0x80, 0, 25)]),
+        ],
+    );
+    img[4 * CLUSTER + 24 * MFT_REC..4 * CLUSTER + 25 * MFT_REC].copy_from_slice(&rec24);
+    let rec25 = build_mft_record(
+        1,
+        0x0000,
+        24,
+        &[attr_resident_data(None, 0, ext_resident_payload)],
+    );
+    img[4 * CLUSTER + 25 * MFT_REC..4 * CLUSTER + 26 * MFT_REC].copy_from_slice(&rec25);
+
+    let img_path = common::write_disk_image(&dir, "ntfs_attr_list_err.img", &img);
+    let reader: Arc<dyn VolumeReader> = Arc::new(ImageVolumeReader::open(&img_path, 512).unwrap());
+    let output = scan_ntfs(reader, Arc::new(AtomicBool::new(false)), &|_| {}).unwrap();
+
+    let gap = output.entries.iter().find(|e| e.name.as_ref() == "gap_file.bin").unwrap();
+    assert_eq!(gap.health(), RecoveryHealth::Unsupported);
+
+    let reused = output.entries.iter().find(|e| e.name.as_ref() == "reused_ext.bin").unwrap();
+    assert_eq!(reused.health(), RecoveryHealth::Unsupported);
+
+    let ext_res = output.entries.iter().find(|e| e.name.as_ref() == "ext_resident.txt").unwrap();
+    assert_eq!(ext_res.health(), RecoveryHealth::Good);
+    match &ext_res.data_location {
+        FileDataLocation::Inline(b) => assert_eq!(b.as_ref(), ext_resident_payload),
+        other => panic!("expected Inline from extension record, got {other:?}"),
+    }
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
