@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\Admin\\Project_HTSC\\TRecovery\\.archify\\architecture-trecovery-mvp-20261229-112402\\candidate.json",
+    "sha256": "1456fa8f03d3471ffbc26ac5fc0611851a1521cea9b9d4afaaece5e87cbd2eff",
+    "bytes": 10892
+  },
+  "artifact": {
+    "path": "C:\\Users\\Admin\\Project_HTSC\\TRecovery\\.archify\\architecture-trecovery-mvp-20261229-112402\\trecovery-mvp.html",
+    "sha256": "4e7fbf27926a208b15bab0d80b7235359f050d7e2215566c82f5a3163f9acef7",
+    "bytes": 1247735
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [
+    {
+      "code": "i18n/locale-fallback",
+      "severity": "warning",
+      "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+      "subject": {
+        "diagramType": "architecture",
+        "path": "/meta/locale"
+      },
+      "evidence": {
+        "locale": "vi",
+        "bundledLocales": [
+          "en",
+          "zh-CN",
+          "zh-TW",
+          "es",
+          "ko",
+          "ar",
+          "ru",
+          "th",
+          "ja",
+          "pt-BR"
+        ]
+      },
+      "supportedFixes": [
+        "Supply meta.translations for this locale.",
+        "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar, ru, th, ja, pt-BR."
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\Admin\\Project_HTSC\\TRecovery\\.archify\\architecture-trecovery-mvp-20261229-112402\\trecovery-mvp.finalize.json",
+    "summaryReceipt": "C:\\Users\\Admin\\Project_HTSC\\TRecovery\\.archify\\architecture-trecovery-mvp-20261229-112402\\trecovery-mvp.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\Admin\\Project_HTSC\\TRecovery\\.archify\\architecture-trecovery-mvp-20261229-112402\\trecovery-mvp.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.4.0",
+    "availableVersion": "3.5.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.5.0",
+    "severity": "normal",
+    "summary": "Ships Macro-Grid & Workflow craft, zero-dep MCP server, browser core, PR Artifacts V1, one-screen Viewer with direct HTML save, and Node Inspector.",
+    "checkedAt": "2026-12-29T04:29:08.558Z",
+    "source": "network",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.4.0 → 3.5.0. A newer release is available. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.5.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:beaf5f36a6d929fcc8bde223c71ead1480236e4d7345e633d905bf366fa7d1cc"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 8970,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 2,
+      "routesOverSuggestedBends": 2,
+      "routesOverSuggestedStretch": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "ipc_parsers",
+            "from": "ipc",
+            "to": "parsers",
+            "label": "Quick Scan",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "right": {
+            "id": "ipc_index",
+            "from": "ipc",
+            "to": "index",
+            "label": "Phân trang 200 dòng",
+            "collectionIndex": 13,
+            "artifactIndex": 14
+          },
+          "point": [
+            671,
+            195
+          ],
+          "sharedNode": "ipc"
+        },
+        {
+          "left": {
+            "id": "ipc_parsers",
+            "from": "ipc",
+            "to": "parsers",
+            "label": "Quick Scan",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "right": {
+            "id": "guard_index",
+            "from": "guard",
+            "to": "index",
+            "label": "Đọc ByteRuns / Inline",
+            "collectionIndex": 16,
+            "artifactIndex": 17
+          },
+          "point": [
+            671,
+            391
+          ]
+        }
+      ],
+      "detours": [
+        {
+          "relationship": {
+            "id": "user_cli",
+            "from": "user",
+            "to": "cli",
+            "label": "CLI scan / recover",
+            "collectionIndex": 1,
+            "artifactIndex": 2
+          },
+          "bends": 3,
+          "stretch": 1.097,
+          "directCorridorBlockers": [
+            {
+              "id": "dest_disk",
+              "label": "Ổ đích khôi phục",
+              "box": [
+                70,
+                292,
+                200,
+                66
+              ]
+            }
+          ]
+        },
+        {
+          "relationship": {
+            "id": "preview_block",
+            "from": "preview",
+            "to": "ui",
+            "label": "Chặn SVG · &gt;8192px",
+            "collectionIndex": 6,
+            "artifactIndex": 7
+          },
+          "bends": 2,
+          "stretch": 1.493
+        },
+        {
+          "relationship": {
+            "id": "ipc_parsers",
+            "from": "ipc",
+            "to": "parsers",
+            "label": "Quick Scan",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "bends": 3,
+          "stretch": 1.091,
+          "directCorridorBlockers": [
+            {
+              "id": "guard",
+              "label": "Overwrite &amp; TOCTOU Guard",
+              "box": [
+                451,
+                279,
+                200,
+                92
+              ]
+            }
+          ]
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "ipc → parsers and ipc → index cross next to ipc. If the approaches are hard to distinguish, move node parsers or index so the two reach ipc from different sides.",
+      "ipc → parsers crosses guard → index. If the arrows are hard to follow, try moving a branch or return to an open lane across the main path.",
+      "preview → ui needs 2 bends. If the detour is confusing, move node preview or ui to align their centers on one row or column."
+    ],
+    "repair": "Trace each path to its arrowhead at desktop size. Keep clear paths and user-fixed geometry. Only if a path is hard to follow in an editable draft, try one placement repair from references/architecture-layout-repair.md and rerun finalize."
+  }
+}

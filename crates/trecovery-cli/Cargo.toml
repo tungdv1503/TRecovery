@@ -1,0 +1,10 @@
+[package]
+name = "trecovery-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+trecovery-core.workspace = true

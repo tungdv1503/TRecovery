@@ -1,0 +1,40 @@
+# TRecovery
+
+Lightweight (`<= 15 MB`), memory-safe Windows 10/11 desktop application for recovering permanently deleted files from **NTFS**, **FAT32**, and **exFAT** volumes. Built with **Rust Core + Tauri v2 (React/TypeScript + Tailwind CSS)**.
+
+## Features (MVP v1)
+
+- **Read-Only Quick Scan Engine (`trecovery-core`):**
+  - **NTFS:** Fragmented `$MFT` data runs, USA fixup verification, unnamed `$DATA` selection (ignores `:Zone.Identifier` ADS), inline USA-fixed resident payloads, sequence-aware deleted folder reconstruction (`seq`/`seq-1` + `_LostFiles`), RAM-only `$Bitmap` health scoring, bad-sector per-record fallback.
+  - **FAT32:** 8.3 & checksum-verified deleted LFN reconstruction, cycle-safe BFS, Windows `DIR_FstClusHI` zeroing warning on >256 MB volumes.
+  - **exFAT:** 32-bit FAT table chain traversal for live `NoFatChain == 0` folders, Allocation Bitmap health scoring, transparent fragmentation warnings.
+- **Hardware Diagnostics:** Mounted volume enumeration, physical-disk HDD/SSD/USB/SD detection (`IOCTL_STORAGE_QUERY_PROPERTY`), SSD TRIM warnings, and locked BitLocker (`-FVE-FS-`) detection.
+- **High-Volume Pagination & RAM Preview:** `rayon`-accelerated filtering/sorting over 500k+ entries, O(1) "Select All Filtered", 60fps virtualized table (`@tanstack/react-virtual`), RAM-only raster image preview (`preview://`, 20 MB + `8192x8192` decompression-bomb cap, SVG excluded) and UTF-8 text preview (`get_text_preview` IPC).
+- **Hard Overwrite Guard:** Fail-closed `GetFinalPathNameByHandleW(VOLUME_NAME_GUID)` check blocking same-volume and UNC loopback targets, free-space & FAT32 4 GiB validation, step-by-step reparse-point checks against Admin junction TOCTOU races, and full MagicDot/reserved-name/BiDi sanitization.
+- **Bilingual UI:** Vietnamese + English (`vi`/`en`) instant switch.
+- **Portable + Installer Distribution:** Standalone Portable `.exe` (`--features portable`) isolating WebView2 cache away from `C:\AppData`, plus NSIS `.exe` and WiX `.msi` installers.
+
+## Quick Start
+
+```powershell
+# 1. Install Node/Tauri CLI and UI dependencies
+pnpm install
+pnpm --dir ui install
+
+# 2. Run all Rust unit & synthetic disk-image E2E tests
+cargo test --workspace
+cargo clippy --workspace -- -D warnings
+
+# 3. Run headless CLI diagnostics / disk-image recovery
+cargo run -p trecovery-cli -- list-volumes
+cargo run -p trecovery-cli -- scan --target path\to\disk.img
+
+# 4. Build UI and launch desktop app (use elevated terminal for live raw volumes)
+pnpm --dir ui build
+pnpm tauri dev
+
+# 5. Build Portable .exe + NSIS/MSI installers with manifest & SHA-256 verification
+.\scripts\build-release.ps1
+```
+
+See [docs/deployment-guide.md](./docs/deployment-guide.md) for Portable USB best practices and Microsoft Azure Trusted Signing setup.

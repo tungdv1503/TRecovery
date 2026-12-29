@@ -1,0 +1,25 @@
+[package]
+name = "trecovery-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+rayon.workspace = true
+tracing.workspace = true
+memchr.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Ioctl",
+  "Win32_System_IO",
+] }
+
+[dev-dependencies]
+sha2.workspace = true
+zstd.workspace = true

@@ -1,0 +1,282 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Kiến trúc hệ thống TRecovery MVP v1",
+    "locale": "vi",
+    "output": ".archify/architecture-trecovery-mvp-20261229-112402/trecovery-mvp.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "frontend": { "label": "Giao diện & CLI" },
+        "backend": { "label": "Điều phối & Parser" },
+        "security": { "label": "Lớp bảo vệ & Read-Only" },
+        "database": { "label": "Ổ đĩa & Chỉ mục RAM" },
+        "external": { "label": "Người dùng" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Người dùng",
+      "sublabel": "Windows 10/11 Admin",
+      "icon": "person",
+      "detail": "Khởi chạy bản Portable (.exe 3.48 MB) từ USB hoặc bản cài NSIS/MSI với quyền Administrator (requireAdministrator) để chọn ổ đĩa, xem trước và khôi phục file đã xóa vĩnh viễn."
+    },
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "React UI (WebView2)",
+      "sublabel": "Bảng ảo 60fps · VI/EN",
+      "icon": "frontend",
+      "detail": "ui/src/App.tsx + Zustand SelectionSpec O(1) + @tanstack/react-virtual phân trang 200 dòng/lần. Hiển thị cảnh báo SSD TRIM và cảnh báo đỏ nếu WebView2 UDF trùng ổ nguồn."
+    },
+    {
+      "id": "cli",
+      "type": "frontend",
+      "label": "trecovery-cli",
+      "sublabel": "CLI test & benchmark",
+      "icon": "terminal",
+      "detail": "crates/trecovery-cli/src/main.rs hỗ trợ list-volumes, scan, recover trên ổ thật (chuẩn hóa Volume GUID) hoặc ảnh đĩa .img dùng cho kiểm thử tự động."
+    },
+    {
+      "id": "ipc",
+      "type": "backend",
+      "label": "Tauri v2 Host",
+      "sublabel": "AppState · 12 lệnh IPC",
+      "icon": "gateway",
+      "detail": "src-tauri/src/lib.rs & state.rs: state machine đơn luồng (Idle | Scanning | Recovering), allowlist ổ đĩa từ list_volumes, /DEPENDENTLOADFLAG:0x800 + SetDefaultDllDirectories, Portable UDF cô lập tại <exe_dir>\\.trecovery-runtime\\pid-<N>, mở thư mục đích hạ quyền qua COM IShellWindows."
+    },
+    {
+      "id": "preview",
+      "type": "security",
+      "label": "RAM Preview Guard",
+      "sublabel": "preview:// · Text IPC",
+      "icon": "eye",
+      "detail": "src-tauri/src/preview.rs & commands/query.rs: giao thức preview://localhost/<sid>/entry/<id> chỉ nhận GET cho ảnh raster (loại trừ SVG chống XSS), giới hạn Semaphore(2), <= 20 MB, độ phân giải <= 8192x8192 chống PNG bomb; text <= 128 KB qua IPC get_text_preview. Không tạo file tạm trên đĩa."
+    },
+    {
+      "id": "parsers",
+      "type": "backend",
+      "label": "FS Quick Scanners",
+      "sublabel": "NTFS · FAT32 · exFAT",
+      "icon": "search",
+      "detail": "QuickScanDispatcher (crates/trecovery-core/src/fs/): NTFS ($MFT phân mảnh, USA fixup, unnamed $DATA bỏ :Zone.Identifier, khớp seq/seq-1, $Bitmap RAM, fallback bad-sector), FAT32 (cảnh báo DIR_FstClusHI zeroed, LFN theo LDIR_Chksum), exFAT (fat_table.rs cho NoFatChain=0 + Allocation Bitmap). Giới hạn RAM thư mục 16 MB và bitmap 256 MB."
+    },
+    {
+      "id": "io",
+      "type": "security",
+      "label": "Read-Only Volume I/O",
+      "sublabel": "GENERIC_READ · 4Kn",
+      "icon": "lock",
+      "detail": "Win32VolumeReader (pool handle đóng sạch khi drop, regex chặt cho \\\\.\\X: & \\\\?\\Volume{GUID}), AlignedReader (bounce buffer căn lề 4096B), windows_enumerator (IOCTL_STORAGE_QUERY_PROPERTY nhận diện HDD/SSD/USB/SD/TRIM & BitLocker -FVE-FS-)."
+    },
+    {
+      "id": "index",
+      "type": "database",
+      "label": "ScanSession (RAM)",
+      "sublabel": "DirTable · rayon index",
+      "icon": "cache",
+      "detail": "crates/trecovery-core/src/index/scan_session.rs: lưu FileEntry gọn (Inline hoặc ByteRuns độc lập FS) + DirTable interned, lọc/sắp xếp song song bằng rayon (<150ms), hỗ trợ SelectionSpec và cờ cache lazy TRIM probe."
+    },
+    {
+      "id": "guard",
+      "type": "security",
+      "label": "Overwrite & TOCTOU Guard",
+      "sublabel": "Fail-closed Volume GUID",
+      "icon": "security",
+      "detail": "crates/trecovery-core/src/recovery/volume_guard.rs & safe_recoverer.rs: dùng GetFinalPathNameByHandleW(VOLUME_NAME_GUID) chặn trùng ổ nguồn & UNC loopback, kiểm tra dung lượng trống & giới hạn FAT32 4 GiB, xác minh FILE_ATTRIBUTE_REPARSE_POINT == 0 từng thư mục con chống junction race, sanitizer MagicDot/COM1-9/BiDi, xóa file dở dang trên mọi lỗi ghi/flush."
+    },
+    {
+      "id": "source_disk",
+      "type": "database",
+      "label": "Ổ đĩa nguồn",
+      "sublabel": "Raw \\\\?\\Volume{GUID}",
+      "icon": "database",
+      "detail": "Phân vùng NTFS, FAT32 hoặc exFAT trên HDD, SSD, USB hoặc thẻ nhớ SD. Chỉ bao giờ bị mở ở chế độ đọc (GENERIC_READ), tuyệt đối không ghi đè."
+    },
+    {
+      "id": "dest_disk",
+      "type": "database",
+      "label": "Ổ đích khôi phục",
+      "sublabel": "Phân vùng / USB khác",
+      "icon": "bucket",
+      "detail": "Thư mục đích trên phân vùng đã xác minh khác Volume GUID nguồn. Dữ liệu stream theo từng khối 1 MB và mở bằng Explorer hạ quyền sau khi hoàn tất."
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Tauri v2 Desktop Process (UAC Admin · Portable UDF)",
+      "wraps": ["ui", "ipc", "preview"]
+    },
+    {
+      "kind": "security-group",
+      "label": "trecovery-core (Pure Rust Read-Only Engine)",
+      "wraps": ["parsers", "io", "index", "guard"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "user_ui",
+      "from": "user",
+      "to": "ui",
+      "label": "Chọn ổ · Khôi phục",
+      "variant": "emphasis"
+    },
+    {
+      "id": "user_cli",
+      "from": "user",
+      "to": "cli",
+      "label": "CLI scan / recover"
+    },
+    {
+      "id": "ui_ipc",
+      "from": "ui",
+      "to": "ipc",
+      "label": "12 lệnh IPC",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ipc_ui_progress",
+      "from": "ipc",
+      "to": "ui",
+      "label": "Tiến độ 150ms",
+      "variant": "dashed"
+    },
+    {
+      "id": "ui_preview",
+      "from": "ui",
+      "to": "preview",
+      "label": "Ảnh preview:// · Text"
+    },
+    {
+      "id": "preview_index",
+      "from": "preview",
+      "to": "index",
+      "label": "Đọc RAM <=20MB"
+    },
+    {
+      "id": "preview_block",
+      "from": "preview",
+      "to": "ui",
+      "label": "Chặn SVG · >8192px",
+      "variant": "security",
+      "detail": "Từ chối SVG chống XSS, chặn decompression bomb vượt 8192x8192 hoặc >20 MB trước khi trả byte cho WebView2."
+    },
+    {
+      "id": "ipc_parsers",
+      "from": "ipc",
+      "to": "parsers",
+      "label": "Quick Scan",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cli_parsers",
+      "from": "cli",
+      "to": "parsers",
+      "label": "Quét ổ / .img"
+    },
+    {
+      "id": "parsers_io",
+      "from": "parsers",
+      "to": "io",
+      "label": "Đọc MFT / FAT",
+      "variant": "emphasis"
+    },
+    {
+      "id": "io_source",
+      "from": "io",
+      "to": "source_disk",
+      "label": "GENERIC_READ",
+      "variant": "security",
+      "detail": "Mọi handle mở ổ nguồn chỉ xin quyền GENERIC_READ, không bao giờ gọi GENERIC_WRITE; đóng toàn bộ handle khi close_session() để tháo USB an toàn."
+    },
+    {
+      "id": "io_fail",
+      "from": "io",
+      "to": "parsers",
+      "label": "BitLocker / Bad sector",
+      "variant": "security",
+      "detail": "Phát hiện ổ khóa BitLocker (-FVE-FS-) để từ chối sớm; khi gặp BadSector trong chunk 2 MB MFT thì fallback đọc từng record để không hủy cả phiên quét."
+    },
+    {
+      "id": "parsers_index",
+      "from": "parsers",
+      "to": "index",
+      "label": "Lưu ScanSession",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ipc_index",
+      "from": "ipc",
+      "to": "index",
+      "label": "Phân trang 200 dòng"
+    },
+    {
+      "id": "ipc_guard",
+      "from": "ipc",
+      "to": "guard",
+      "label": "Xác thực & khôi phục",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cli_guard",
+      "from": "cli",
+      "to": "guard",
+      "label": "Khôi phục an toàn"
+    },
+    {
+      "id": "guard_index",
+      "from": "guard",
+      "to": "index",
+      "label": "Đọc ByteRuns / Inline"
+    },
+    {
+      "id": "guard_dest",
+      "from": "guard",
+      "to": "dest_disk",
+      "label": "Stream 1MB · Chống junction",
+      "variant": "emphasis",
+      "detail": "Ghi stream 1 MB, kiểm tra từng thư mục con không phải reparse point, gọi flush() rõ ràng và xóa file dở dang nếu lỗi ghi hoặc hủy."
+    },
+    {
+      "id": "guard_reject",
+      "from": "guard",
+      "to": "ipc",
+      "label": "Chặn trùng ổ / UNC / >4GiB",
+      "variant": "security",
+      "detail": "Fail-closed: chặn cứng nếu Volume GUID đích trùng nguồn, đường dẫn UNC loopback, thiếu dung lượng trống hoặc file vượt 4 GiB trên đích FAT32."
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Bảo vệ dữ liệu tuyệt đối (Zero-Write Source)",
+      "items": [
+        "Ổ nguồn chỉ mở bằng GENERIC_READ; bản Portable (--features portable) cô lập cache WebView2 sang chính USB chạy app thay vì %LOCALAPPDATA% trên C:\\.",
+        "Preview ảnh & text giải mã hoàn toàn trong RAM, không tạo file tạm; close_session() giải phóng toàn bộ handle để Safely Remove USB."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Rào chắn Fail-Closed & Phòng thủ quyền Admin",
+      "items": [
+        "Overwrite Guard đối chiếu Volume GUID qua GetFinalPathNameByHandleW, chặn UNC loopback, chặn junction TOCTOU từng thư mục con và lọc MagicDot / COM1-9 / BiDi.",
+        "Chặn DLL hijacking (/DEPENDENTLOADFLAG:0x800 + SetDefaultDllDirectories) và mở thư mục đích hạ quyền qua COM IShellWindows."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Giới hạn vật lý SSD TRIM & FAT32 / exFAT",
+      "items": [
+        "SSD bật TRIM có thể xóa trắng block sau khi xóa vĩnh viễn; hệ thống cảnh báo sớm và kiểm tra TRIM lười (lazy probe) gắn nhãn TrimmedSuspected.",
+        "FAT32 trên Windows xóa 16-bit cao DIR_FstClusHI (>256 MB) và exFAT phân mảnh bị xóa chuỗi FAT được hạ mức Partial minh bạch; Deep File Carving để Phase 2."
+      ]
+    }
+  ]
+}

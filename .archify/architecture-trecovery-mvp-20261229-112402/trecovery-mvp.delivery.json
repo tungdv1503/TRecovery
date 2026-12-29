@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7ff202f0-85a6-4243-be54-45e1f63439a2",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\Admin\\Project_HTSC\\TRecovery\\.archify\\architecture-trecovery-mvp-20261229-112402\\candidate.json",
+  "output": "C:\\Users\\Admin\\Project_HTSC\\TRecovery\\.archify\\architecture-trecovery-mvp-20261229-112402\\trecovery-mvp.html",
+  "specification": {
+    "sha256": "1456fa8f03d3471ffbc26ac5fc0611851a1521cea9b9d4afaaece5e87cbd2eff",
+    "bytes": 10892
+  },
+  "artifact": {
+    "sha256": "4e7fbf27926a208b15bab0d80b7235359f050d7e2215566c82f5a3163f9acef7",
+    "bytes": 1247735
+  }
+}

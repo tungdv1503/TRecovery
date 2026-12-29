@@ -1,0 +1,98 @@
+import { Cpu, HardDrive, Lock, MemoryStick, Usb } from "lucide-react";
+import { useT } from "../../i18n";
+import { formatBytes } from "../../lib/formatters";
+import type { VolumeInfo } from "../../types/ipc";
+
+interface DriveCardProps {
+  volume: VolumeInfo;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+export function DriveCard({ volume, selected, onSelect }: DriveCardProps) {
+  const t = useT();
+  const isBitLocker = volume.filesystem === "BitLockerLocked";
+  const isSupported =
+    volume.filesystem === "Ntfs" ||
+    volume.filesystem === "Fat32" ||
+    volume.filesystem === "ExFat";
+
+  const usedBytes = Math.max(0, volume.total_bytes - volume.free_bytes);
+  const usedPct = volume.total_bytes > 0 ? Math.min(100, (usedBytes / volume.total_bytes) * 100) : 0;
+
+  const Icon =
+    volume.media_type === "Ssd"
+      ? Cpu
+      : volume.media_type === "SdCard"
+        ? MemoryStick
+        : volume.media_type === "UsbFlash" || volume.media_type === "UsbExternal"
+          ? Usb
+          : HardDrive;
+
+  const mountLabel = volume.mount_points[0] ?? volume.device_path;
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`group flex flex-col rounded-xl border p-4 text-left transition ${
+        selected
+          ? "border-emerald-500/80 bg-emerald-500/10 ring-1 ring-emerald-500/40"
+          : "border-slate-800 bg-slate-900/70 hover:border-slate-700 hover:bg-slate-900"
+      } ${!isSupported ? "opacity-75" : ""}`}
+    >
+      <div className="flex w-full items-start justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <div
+            className={`flex h-10 w-10 items-center justify-center rounded-lg border ${
+              selected
+                ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
+                : "border-slate-700/80 bg-slate-800/80 text-slate-300"
+            }`}
+          >
+            {isBitLocker ? <Lock className="h-5 w-5 text-rose-400" /> : <Icon className="h-5 w-5" />}
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-semibold text-slate-100">{mountLabel}</span>
+              <span className="truncate text-xs text-slate-400">
+                {volume.label || "Local Disk"}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center gap-1.5">
+              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+                {isBitLocker ? t("drives.bitlockerLocked") : volume.filesystem}
+              </span>
+              <span className="rounded bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
+                {volume.media_type}
+              </span>
+              {volume.trim_likely && (
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                  TRIM
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 w-full">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div
+            className={`h-full rounded-full ${selected ? "bg-emerald-400" : "bg-slate-500"}`}
+            style={{ width: `${usedPct}%` }}
+          />
+        </div>
+        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+          <span>
+            {t("drives.freeOf", {
+              free: formatBytes(volume.free_bytes),
+              total: formatBytes(volume.total_bytes),
+            })}
+          </span>
+          {!isSupported && <span className="text-rose-400">{t("drives.unsupported")}</span>}
+        </div>
+      </div>
+    </button>
+  );
+}

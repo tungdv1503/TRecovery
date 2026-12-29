@@ -1,0 +1,25 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Node / UI
+node_modules/
+ui/dist/
+.pnpm-store/
+
+# Disk images & build outputs
+*.img
+*.vhd
+*.vhdx
+*.raw
+dist/
+.trecovery-runtime/
+
+# Environment & OS
+.env
+.env.*
+Thumbs.db
+.DS_Store
+Cargo.lock
+pnpm-lock.yaml
+/plans
