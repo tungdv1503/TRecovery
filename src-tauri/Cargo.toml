@@ -8,6 +8,10 @@ license.workspace = true
 name = "trecovery_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "TRecovery"
+path = "src/main.rs"
+
 [features]
 default = []
 portable = []

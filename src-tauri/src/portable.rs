@@ -33,7 +33,7 @@ pub fn prepare_webview_udf() -> Result<PortableUdfConfig, String> {
             return Err(format!(
                 "Portable runtime folder '{}' is not writable ({err}).\n\n\
                  If running from a write-protected USB drive, relaunch with:\n\
-                 TRecovery-portable-x64.exe --webview-data-dir <writable-folder-on-another-drive>",
+                 TRecovery.exe --webview-data-dir <writable-folder-on-another-drive>",
                 runtime_root.display()
             ));
         }

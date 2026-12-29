@@ -32,9 +32,45 @@ cargo run -p trecovery-cli -- scan --target path\to\disk.img
 # 4. Build UI and launch desktop app (use elevated terminal for live raw volumes)
 pnpm --dir ui build
 pnpm tauri dev
+```
 
-# 5. Build Portable .exe + NSIS/MSI installers with manifest & SHA-256 verification
+## Build Single Installer (`.exe` / `.msi`) & Portable Binary
+
+### Option 1: Build All Release Artifacts (Recommended)
+
+Run the release script to execute tests, `clippy`, UI build, manifest verification (`requireAdministrator` + `Common-Controls` v6), and package all formats into `dist\release\`:
+
+```powershell
+# First-time UI dependency install
+pnpm --dir ui install
+
+# Build NSIS .exe, WiX .msi, Portable .exe, and SHA256SUMS.txt
 .\scripts\build-release.ps1
 ```
 
-See [docs/deployment-guide.md](./docs/deployment-guide.md) for Portable USB best practices and Microsoft Azure Trusted Signing setup.
+Outputs in `dist\release\`:
+- `TRecovery_0.1.0_x64-setup.exe` — Single-file **NSIS `.exe`** installer
+- `TRecovery_0.1.0_x64_en-US.msi` — Single-file **WiX `.msi`** installer
+- `TRecovery.exe` — Single-file standalone **Portable `.exe`** (USB-ready, zero install)
+- `SHA256SUMS.txt` — Release SHA-256 checksums
+
+### Option 2: Build One Specific Format Only
+
+Ensure `pnpm --dir ui install` has been run at least once, then build the format you need:
+
+```powershell
+# Single NSIS installer (.exe) -> target\release\bundle\nsis\TRecovery_0.1.0_x64-setup.exe
+pnpm tauri build --bundles nsis
+
+# Single WiX installer (.msi) -> target\release\bundle\msi\TRecovery_0.1.0_x64_en-US.msi
+pnpm tauri build --bundles msi
+
+# Single standalone Portable executable (.exe) -> target\release\TRecovery.exe
+pnpm tauri build --no-bundle -- --features portable
+```
+
+### Windows Build Notes
+
+- **First-time bundler fetch:** Tauri automatically downloads NSIS / WiX Toolset on the first `--bundles nsis` or `--bundles msi` build (internet required once).
+- **MSVC linker:** If `link.exe` is not on `PATH`, run the commands inside **x64 Native Tools Command Prompt for VS 2022**.
+- **Code signing:** See [docs/deployment-guide.md](./docs/deployment-guide.md) for Portable USB best practices and Microsoft Azure Trusted Signing setup.

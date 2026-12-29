@@ -42,8 +42,8 @@ try {
     pnpm tauri build --no-bundle -- --features portable
     if ($LASTEXITCODE -ne 0) { throw "portable build failed" }
 
-    $PortableSrc = Join-Path $RepoRoot "target\release\trecovery.exe"
-    $PortableDst = Join-Path $OutDir "TRecovery-portable-x64.exe"
+    $PortableSrc = Join-Path $RepoRoot "target\release\TRecovery.exe"
+    $PortableDst = Join-Path $OutDir "TRecovery.exe"
     Copy-Item $PortableSrc $PortableDst -Force
 
     Write-Host "==> [5/6] Verifying binary footprint & embedded UAC/Common-Controls manifest..." -ForegroundColor Cyan
