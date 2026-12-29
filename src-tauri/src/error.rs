@@ -37,6 +37,7 @@ impl From<RecoveryError> for ApiError {
             RecoveryError::DeviceDisconnected => "DEVICE_DISCONNECTED",
             RecoveryError::BadSector { .. } => "BAD_SECTOR",
             RecoveryError::BitLockerLocked => "BITLOCKER_LOCKED",
+            RecoveryError::ApfsEncrypted => "APFS_ENCRYPTED",
             RecoveryError::UnsupportedFilesystem(_) => "UNSUPPORTED_FILESYSTEM",
             RecoveryError::CorruptMetadata(_) => "CORRUPT_METADATA",
             RecoveryError::SameVolumeDestination => "SAME_VOLUME_DESTINATION",

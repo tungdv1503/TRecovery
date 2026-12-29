@@ -184,8 +184,13 @@ export function FileTable() {
                     )}
                   </button>
 
-                  <span className="truncate pr-2 font-medium text-slate-100" title={item.name}>
-                    {item.name}
+                  <span className="flex min-w-0 items-center gap-1.5 pr-2 font-medium text-slate-100" title={item.name}>
+                    {!item.is_deleted && (
+                      <span className="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-sky-300">
+                        {t("badge.live")}
+                      </span>
+                    )}
+                    <span className="truncate">{item.name}</span>
                   </span>
 
                   <span

@@ -147,13 +147,15 @@ impl DirTable {
     }
 }
 
-/// Compact representation of a discovered deleted file.
+/// Compact representation of a discovered live or deleted file.
 #[derive(Debug)]
 pub struct FileEntry {
     pub id: u32,
     pub name: Box<str>,
     pub parent_dir_idx: u32,
     pub is_lost_file: bool,
+    /// True for deleted/carved files; false for live files (e.g. browsed on read-only APFS volumes).
+    pub is_deleted: bool,
     pub size: u64,
     /// Unix timestamp in seconds (UTC), if available.
     pub modified_at: Option<i64>,
@@ -184,6 +186,7 @@ impl FileEntry {
             name: name.into_boxed_str(),
             parent_dir_idx,
             is_lost_file,
+            is_deleted: true,
             size,
             modified_at,
             category,
@@ -191,6 +194,11 @@ impl FileEntry {
             health_note: health_note.map(|s| s.into_boxed_str()),
             data_location,
         }
+    }
+
+    pub fn with_deleted(mut self, is_deleted: bool) -> Self {
+        self.is_deleted = is_deleted;
+        self
     }
 
     pub fn health(&self) -> RecoveryHealth {

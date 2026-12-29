@@ -2,7 +2,7 @@
 
 use crate::diagnostics::FilesystemType;
 use crate::error::{RecoveryError, Result};
-use crate::io::normalize_volume_guid;
+use crate::io::{normalize_volume_guid, strip_trailing_backslash};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -20,7 +20,7 @@ pub struct DestinationCheck {
 }
 
 /// Validates a recovery destination against the active source volume GUID, UNC block,
-/// available free space, and destination filesystem max file size (e.g. FAT32 4 GiB).
+/// available free space, and destination filesystem max file size (backward-compatible 5-arg API).
 pub fn validate_destination(
     source_volume_guid: Option<&str>,
     dest_path: &Path,
@@ -28,6 +28,51 @@ pub fn validate_destination(
     max_single_file_bytes: u64,
     largest_file_name: Option<&str>,
 ) -> Result<DestinationCheck> {
+    validate_destination_with_disk(
+        source_volume_guid,
+        None,
+        dest_path,
+        required_bytes,
+        max_single_file_bytes,
+        largest_file_name,
+    )
+}
+
+/// Validates a recovery destination against BOTH `source_volume_guid` AND `source_physical_disk`
+/// (fail-closed physical-disk intersection guard required for unmounted GPT/APFS partitions).
+pub fn validate_destination_with_disk(
+    source_volume_guid: Option<&str>,
+    source_physical_disk: Option<u32>,
+    dest_path: &Path,
+    required_bytes: u64,
+    max_single_file_bytes: u64,
+    largest_file_name: Option<&str>,
+) -> Result<DestinationCheck> {
+    validate_destination_with_disk_resolver(
+        source_volume_guid,
+        source_physical_disk,
+        dest_path,
+        required_bytes,
+        max_single_file_bytes,
+        largest_file_name,
+        resolve_volume_physical_disks,
+    )
+}
+
+/// Testable core implementation of `validate_destination_with_disk` accepting an injectable
+/// physical-disk extent resolver.
+pub fn validate_destination_with_disk_resolver<F>(
+    source_volume_guid: Option<&str>,
+    source_physical_disk: Option<u32>,
+    dest_path: &Path,
+    required_bytes: u64,
+    max_single_file_bytes: u64,
+    largest_file_name: Option<&str>,
+    resolve_disks: F,
+) -> Result<DestinationCheck>
+where
+    F: Fn(&str) -> Result<Vec<u32>>,
+{
     let raw_str = dest_path.to_string_lossy();
     if is_unc_path(&raw_str) {
         return Err(RecoveryError::UncDestinationNotAllowed);
@@ -36,10 +81,24 @@ pub fn validate_destination(
     // Resolve destination volume GUID (fail-closed on Windows).
     let dest_guid = resolve_path_volume_guid(dest_path)?;
 
-    // Hard Overwrite Guard: block whenever live source volume GUID matches destination volume GUID.
+    // Hard Overwrite Guard #1: block whenever live source volume GUID matches destination volume GUID.
     if let Some(src_guid) = source_volume_guid {
         let norm_src = normalize_volume_guid(src_guid);
         if norm_src == dest_guid {
+            return Err(RecoveryError::SameVolumeDestination);
+        }
+    }
+
+    // Hard Overwrite Guard #2 (fail-closed): when scanning an unmounted physical-disk partition,
+    // block ANY destination whose underlying physical disk extent intersects `source_physical_disk`.
+    if let Some(src_disk) = source_physical_disk {
+        let dest_disks = resolve_disks(&dest_guid)?;
+        if dest_disks.is_empty() {
+            return Err(RecoveryError::DestinationGuardFailed(
+                "destination physical disk extents could not be resolved (fail-closed)".into(),
+            ));
+        }
+        if dest_disks.contains(&src_disk) {
             return Err(RecoveryError::SameVolumeDestination);
         }
     }
@@ -71,6 +130,69 @@ pub fn validate_destination(
         free_bytes,
         destination_fs: dest_fs,
     })
+}
+
+/// Fail-closed resolver returning ALL physical disk numbers backing a mounted Windows volume GUID
+/// (`\\?\volume{...}\`). Strips trailing backslash before calling `IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS`
+/// and dynamically resizes on `ERROR_MORE_DATA` (no `.min(8)` truncation).
+#[cfg(windows)]
+pub fn resolve_volume_physical_disks(dest_guid: &str) -> Result<Vec<u32>> {
+    use crate::diagnostics::windows_enumerator::query_disk_extents_full;
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
+
+    let dev_path = strip_trailing_backslash(dest_guid);
+    let wide: Vec<u16> = OsStr::new(dev_path).encode_wide().chain(Some(0)).collect();
+    let handle = unsafe {
+        CreateFileW(
+            PCWSTR(wide.as_ptr()),
+            0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
+    }
+    .map_err(|e| {
+        RecoveryError::DestinationGuardFailed(format!(
+            "cannot query physical disks for destination volume '{dev_path}': {e}"
+        ))
+    })?;
+
+    let extents = query_disk_extents_full(handle);
+    unsafe {
+        let _ = CloseHandle(handle);
+    }
+
+    let Some(extents) = extents else {
+        return Err(RecoveryError::DestinationGuardFailed(format!(
+            "IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS failed for destination '{dev_path}' (fail-closed)"
+        )));
+    };
+    if extents.is_empty() {
+        return Err(RecoveryError::DestinationGuardFailed(format!(
+            "destination volume '{dev_path}' reported 0 physical disk extents (fail-closed)"
+        )));
+    }
+
+    let mut disks = Vec::with_capacity(extents.len());
+    for ext in extents {
+        if !disks.contains(&ext.disk_number) {
+            disks.push(ext.disk_number);
+        }
+    }
+    Ok(disks)
+}
+
+#[cfg(not(windows))]
+pub fn resolve_volume_physical_disks(_dest_guid: &str) -> Result<Vec<u32>> {
+    Ok(Vec::new())
 }
 
 /// Returns true if `path` is a UNC / network path (`\\server\share` or `\\?\UNC\...`).

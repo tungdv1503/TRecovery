@@ -20,7 +20,7 @@ pub fn run() {
     };
 
     let custom_data_dir = udf_config.custom_data_dir;
-    let app_state = AppState::new(udf_config.udf_volume_guid);
+    let app_state = AppState::new(udf_config.udf_volume_guid, udf_config.udf_physical_disks);
 
     tauri::Builder::default()
         .manage(app_state)

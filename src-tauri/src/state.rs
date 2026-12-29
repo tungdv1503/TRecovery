@@ -38,11 +38,12 @@ pub struct AppState {
     pub job: Mutex<JobState>,
     pub last_recovery_dir: RwLock<Option<PathBuf>>,
     pub udf_volume_guid: RwLock<Option<String>>,
+    pub udf_physical_disks: RwLock<Vec<u32>>,
     pub preview_semaphore: Arc<Semaphore>,
 }
 
 impl AppState {
-    pub fn new(udf_volume_guid: Option<String>) -> Self {
+    pub fn new(udf_volume_guid: Option<String>, udf_physical_disks: Vec<u32>) -> Self {
         Self {
             next_session_id: AtomicU64::new(1),
             allowed_volumes: RwLock::new(HashMap::new()),
@@ -50,6 +51,7 @@ impl AppState {
             job: Mutex::new(JobState::Idle),
             last_recovery_dir: RwLock::new(None),
             udf_volume_guid: RwLock::new(udf_volume_guid),
+            udf_physical_disks: RwLock::new(udf_physical_disks),
             preview_semaphore: Arc::new(Semaphore::new(2)),
         }
     }
@@ -69,7 +71,7 @@ mod tests {
 
     #[test]
     fn monotonic_session_ids_and_initial_idle_state() {
-        let state = AppState::new(None);
+        let state = AppState::new(None, Vec::new());
         let s1 = state.allocate_session_id();
         let s2 = state.allocate_session_id();
         assert_eq!(s1, 1);

@@ -3,5 +3,6 @@
 pub mod scan_session;
 
 pub use scan_session::{
-    FilterCriteria, QueryItem, QueryPage, ScanSession, SelectionSpec, SortDir, SortField, SortSpec,
+    EntryStatusFilter, FilterCriteria, QueryItem, QueryPage, ScanSession, SelectionSpec, SortDir,
+    SortField, SortSpec,
 };

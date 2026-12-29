@@ -8,6 +8,15 @@ use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
+/// Filter toggling between all files, live files (e.g. read-only APFS), or deleted/carved files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EntryStatusFilter {
+    #[default]
+    All,
+    LiveOnly,
+    DeletedOnly,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct FilterCriteria {
     pub category: Option<FileCategory>,
@@ -17,6 +26,8 @@ pub struct FilterCriteria {
     pub max_size: Option<u64>,
     #[serde(default)]
     pub lost_files_only: bool,
+    #[serde(default)]
+    pub entry_status: EntryStatusFilter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +80,7 @@ pub struct QueryItem {
     pub name: String,
     pub dir_path: String,
     pub is_lost_file: bool,
+    pub is_deleted: bool,
     pub size: u64,
     pub modified_at: Option<i64>,
     pub category: FileCategory,
@@ -83,13 +95,19 @@ pub struct QueryPage {
     pub total_matched_bytes: u64,
     pub items: Vec<QueryItem>,
     pub category_counts: CategoryStats,
+    pub live_count: u64,
+    pub deleted_count: u64,
 }
 
-/// Holds all discovered deleted files for one completed or partially-cancelled scan.
+/// Holds all discovered live and deleted files for one completed or partially-cancelled scan.
 pub struct ScanSession {
     entries: Vec<FileEntry>,
     dir_table: DirTable,
     category_counts: CategoryStats,
+    live_category_counts: CategoryStats,
+    deleted_category_counts: CategoryStats,
+    live_count: u64,
+    deleted_count: u64,
     pub cancelled: bool,
     pub bad_sector_warnings: u64,
 }
@@ -97,15 +115,42 @@ pub struct ScanSession {
 impl ScanSession {
     pub fn from_output(output: ScanOutput) -> Self {
         let mut category_counts = CategoryStats::default();
+        let mut live_category_counts = CategoryStats::default();
+        let mut deleted_category_counts = CategoryStats::default();
+        let mut live_count = 0u64;
+        let mut deleted_count = 0u64;
         for e in &output.entries {
             category_counts.increment(e.category);
+            if e.is_deleted {
+                deleted_count += 1;
+                deleted_category_counts.increment(e.category);
+            } else {
+                live_count += 1;
+                live_category_counts.increment(e.category);
+            }
         }
         Self {
             entries: output.entries,
             dir_table: output.dir_table,
             category_counts,
+            live_category_counts,
+            deleted_category_counts,
+            live_count,
+            deleted_count,
             cancelled: output.cancelled,
             bad_sector_warnings: output.bad_sector_warnings,
+        }
+    }
+
+    pub fn live_and_deleted_counts(&self) -> (u64, u64) {
+        (self.live_count, self.deleted_count)
+    }
+
+    pub fn category_counts_for_status(&self, status: EntryStatusFilter) -> CategoryStats {
+        match status {
+            EntryStatusFilter::All => self.category_counts,
+            EntryStatusFilter::LiveOnly => self.live_category_counts,
+            EntryStatusFilter::DeletedOnly => self.deleted_category_counts,
         }
     }
 
@@ -196,6 +241,7 @@ impl ScanSession {
                         name: e.name.to_string(),
                         dir_path: self.dir_table.get(e.parent_dir_idx).to_string(),
                         is_lost_file: e.is_lost_file,
+                        is_deleted: e.is_deleted,
                         size: e.size,
                         modified_at: e.modified_at,
                         category: e.category,
@@ -210,7 +256,9 @@ impl ScanSession {
             total_matched,
             total_matched_bytes,
             items,
-            category_counts: self.category_counts,
+            category_counts: self.category_counts_for_status(filter.entry_status),
+            live_count: self.live_count,
+            deleted_count: self.deleted_count,
         }
     }
 
@@ -266,6 +314,12 @@ impl ScanSession {
 }
 
 fn matches_filter(entry: &FileEntry, filter: &FilterCriteria, query_lower: Option<&str>) -> bool {
+    match filter.entry_status {
+        EntryStatusFilter::All => {}
+        EntryStatusFilter::LiveOnly if entry.is_deleted => return false,
+        EntryStatusFilter::DeletedOnly if !entry.is_deleted => return false,
+        _ => {}
+    }
     if filter.lost_files_only && !entry.is_lost_file {
         return false;
     }

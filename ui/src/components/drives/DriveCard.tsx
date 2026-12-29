@@ -1,6 +1,6 @@
 import { Cpu, HardDrive, Lock, MemoryStick, Usb } from "lucide-react";
 import { useT } from "../../i18n";
-import { formatBytes } from "../../lib/formatters";
+import { formatBytes, formatVolumeMountLabel } from "../../lib/formatters";
 import type { VolumeInfo } from "../../types/ipc";
 
 interface DriveCardProps {
@@ -12,13 +12,20 @@ interface DriveCardProps {
 export function DriveCard({ volume, selected, onSelect }: DriveCardProps) {
   const t = useT();
   const isBitLocker = volume.filesystem === "BitLockerLocked";
+  const isApfsEncrypted = volume.filesystem === "ApfsEncrypted";
+  const isLocked = isBitLocker || isApfsEncrypted;
   const isSupported =
     volume.filesystem === "Ntfs" ||
     volume.filesystem === "Fat32" ||
-    volume.filesystem === "ExFat";
+    volume.filesystem === "ExFat" ||
+    volume.filesystem === "Apfs";
 
-  const usedBytes = Math.max(0, volume.total_bytes - volume.free_bytes);
-  const usedPct = volume.total_bytes > 0 ? Math.min(100, (usedBytes / volume.total_bytes) * 100) : 0;
+  const hasFreeBytes = volume.free_bytes !== null && volume.free_bytes !== undefined;
+  const usedBytes = hasFreeBytes ? Math.max(0, volume.total_bytes - (volume.free_bytes ?? 0)) : 0;
+  const usedPct =
+    hasFreeBytes && volume.total_bytes > 0
+      ? Math.min(100, (usedBytes / volume.total_bytes) * 100)
+      : 0;
 
   const Icon =
     volume.media_type === "Ssd"
@@ -29,7 +36,12 @@ export function DriveCard({ volume, selected, onSelect }: DriveCardProps) {
           ? Usb
           : HardDrive;
 
-  const mountLabel = volume.mount_points[0] ?? volume.device_path;
+  const mountLabel = formatVolumeMountLabel(volume);
+  const fsBadge = isBitLocker
+    ? t("drives.bitlockerLocked")
+    : isApfsEncrypted
+      ? t("drives.apfsEncrypted")
+      : volume.filesystem;
 
   return (
     <button
@@ -46,24 +58,32 @@ export function DriveCard({ volume, selected, onSelect }: DriveCardProps) {
       <div className="flex w-full items-start justify-between gap-2">
         <div className="flex items-center gap-3">
           <div
-            className={`flex h-10 w-10 items-center justify-center rounded-lg border ${
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
               selected
                 ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
                 : "border-slate-700/80 bg-slate-800/80 text-slate-300"
             }`}
           >
-            {isBitLocker ? <Lock className="h-5 w-5 text-rose-400" /> : <Icon className="h-5 w-5" />}
+            {isLocked ? <Lock className="h-5 w-5 text-rose-400" /> : <Icon className="h-5 w-5" />}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-base font-semibold text-slate-100">{mountLabel}</span>
+              <span className="truncate text-base font-semibold text-slate-100">{mountLabel}</span>
               <span className="truncate text-xs text-slate-400">
                 {volume.label || "Local Disk"}
               </span>
             </div>
-            <div className="mt-1 flex items-center gap-1.5">
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
-                {isBitLocker ? t("drives.bitlockerLocked") : volume.filesystem}
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                  isLocked
+                    ? "bg-rose-500/15 text-rose-300"
+                    : volume.filesystem === "Apfs"
+                      ? "bg-sky-500/15 text-sky-300"
+                      : "bg-slate-800 text-slate-300"
+                }`}
+              >
+                {fsBadge}
               </span>
               <span className="rounded bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
                 {volume.media_type}
@@ -79,20 +99,32 @@ export function DriveCard({ volume, selected, onSelect }: DriveCardProps) {
       </div>
 
       <div className="mt-4 w-full">
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-          <div
-            className={`h-full rounded-full ${selected ? "bg-emerald-400" : "bg-slate-500"}`}
-            style={{ width: `${usedPct}%` }}
-          />
-        </div>
+        {hasFreeBytes ? (
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div
+              className={`h-full rounded-full ${selected ? "bg-emerald-400" : "bg-slate-500"}`}
+              style={{ width: `${usedPct}%` }}
+            />
+          </div>
+        ) : (
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800/80">
+            <div
+              className={`h-full w-full rounded-full opacity-35 ${selected ? "bg-sky-400" : "bg-slate-600"}`}
+            />
+          </div>
+        )}
         <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
           <span>
-            {t("drives.freeOf", {
-              free: formatBytes(volume.free_bytes),
-              total: formatBytes(volume.total_bytes),
-            })}
+            {hasFreeBytes
+              ? t("drives.freeOf", {
+                  free: formatBytes(volume.free_bytes ?? 0),
+                  total: formatBytes(volume.total_bytes),
+                })
+              : t("drives.totalCapacity", {
+                  total: formatBytes(volume.total_bytes),
+                })}
           </span>
-          {!isSupported && !isBitLocker && (
+          {!isSupported && !isLocked && (
             <span className="text-amber-400">{t("drives.unsupported")}</span>
           )}
         </div>

@@ -1,5 +1,6 @@
-//! Shared filesystem types and NTFS/FAT32/exFAT Quick Scan parsers.
+//! Shared filesystem types and NTFS/FAT32/exFAT/APFS parsers.
 
+pub mod apfs;
 pub mod exfat;
 pub mod fat32;
 pub mod ntfs;

@@ -106,7 +106,12 @@ pub fn stream_entry_to_writer<W: Write>(
                             on_chunk(chunk as u64);
                         }
                         Some(base_off) => {
-                            let n = reader.read_at(base_off + run_pos, &mut buf[..chunk])?;
+                            let read_off = base_off.checked_add(run_pos).ok_or_else(|| {
+                                RecoveryError::CorruptMetadata(format!(
+                                    "entry extent offset overflow: {base_off} + {run_pos}"
+                                ))
+                            })?;
+                            let n = reader.read_at(read_off, &mut buf[..chunk])?;
                             if n == 0 {
                                 return Ok(Some(written));
                             }
@@ -137,7 +142,11 @@ pub fn probe_trimmed_suspected(
     trim_likely: bool,
 ) -> RecoveryHealth {
     let current = entry.health();
-    if !trim_likely || current != RecoveryHealth::Good || entry.size == 0 || entry.is_trim_probed()
+    if !entry.is_deleted
+        || !trim_likely
+        || current != RecoveryHealth::Good
+        || entry.size == 0
+        || entry.is_trim_probed()
     {
         return current;
     }

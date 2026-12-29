@@ -32,6 +32,7 @@ const DEFAULT_FILTER: FilterCriteria = {
   min_size: null,
   max_size: null,
   lost_files_only: false,
+  entry_status: "All",
 };
 
 export interface SelectionState {
@@ -56,6 +57,8 @@ interface RecoveryStore {
   scanProgress: ScanProgress | null;
   badSectorWarnings: number;
   categoryCounts: CategoryStats;
+  liveCount: number;
+  deletedCount: number;
 
   filter: FilterCriteria;
   sort: SortSpec;
@@ -83,6 +86,8 @@ interface RecoveryStore {
   completeScanState: (
     sessionId: number,
     counts: CategoryStats,
+    liveCount: number,
+    deletedCount: number,
     cancelled: boolean,
     badSectors: number
   ) => void;
@@ -128,6 +133,8 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
   scanProgress: null,
   badSectorWarnings: 0,
   categoryCounts: EMPTY_STATS,
+  liveCount: 0,
+  deletedCount: 0,
 
   filter: { ...DEFAULT_FILTER },
   sort: { field: "Health", dir: "Asc" },
@@ -182,6 +189,8 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
       scanProgress: null,
       badSectorWarnings: 0,
       categoryCounts: EMPTY_STATS,
+      liveCount: 0,
+      deletedCount: 0,
       filter: { ...DEFAULT_FILTER },
     });
   },
@@ -202,6 +211,8 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
       },
       badSectorWarnings: 0,
       categoryCounts: EMPTY_STATS,
+      liveCount: 0,
+      deletedCount: 0,
       filter: { ...DEFAULT_FILTER },
     });
   },
@@ -212,12 +223,14 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
       categoryCounts: progress.category_counts,
     }),
 
-  completeScanState: (sessionId, counts, cancelled, badSectors) => {
+  completeScanState: (sessionId, counts, liveCount, deletedCount, cancelled, badSectors) => {
     get().resetSessionState(sessionId);
     set({
       sessionId,
       scanStatus: cancelled ? "cancelled" : "completed",
       categoryCounts: counts,
+      liveCount,
+      deletedCount,
       badSectorWarnings: badSectors,
     });
     void get().reloadFirstPage();
@@ -294,6 +307,8 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
         totalMatched: page.total_matched,
         totalMatchedBytes: page.total_matched_bytes,
         categoryCounts: page.category_counts,
+        liveCount: page.live_count,
+        deletedCount: page.deleted_count,
       });
     } catch {
       const nextPending = new Set(get().pendingPages);

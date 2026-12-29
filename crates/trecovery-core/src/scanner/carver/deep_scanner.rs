@@ -1,7 +1,9 @@
-//! Sector-aligned Deep Scan (File Carving) engine with zero-I/O live-cluster skipping,
+//! Sector-aligned Deep Scan (File Carving) engine with zero-I/O live-cluster/block skipping
+//! (NTFS `$Bitmap` + APFS live extent intervals), 4Kn-safe `AlignedBuffer` 4 MB fast path,
 //! 64 KB bad-sector sub-chunk fallback, throttled progress reporting, and partial-result cancellation.
 
 use crate::error::{RecoveryError, Result};
+use crate::fs::apfs::scanner::{collect_container_live_intervals, find_live_interval_end};
 use crate::fs::ntfs::bitmap::NtfsClusterBitmap;
 use crate::fs::ntfs::boot_sector::NtfsBootSector;
 use crate::fs::ntfs::data_runs::validate_mft_runs;
@@ -10,9 +12,10 @@ use crate::fs::types::{
     ByteRun, CategoryStats, DirTable, FileCategory, FileDataLocation, FileEntry, RecoveryHealth,
     ScanOutput, ScanProgress,
 };
+use crate::io::aligned_reader::AlignedBuffer;
 use crate::io::VolumeReader;
 use crate::scanner::carver::signatures::detect_and_carve_at;
-use crate::scanner::{ScanEngine, ScanMode};
+use crate::scanner::{ScanEngine, ScanMode, ScanOptions};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -31,18 +34,54 @@ struct CarvedDirs {
     other: u32,
 }
 
+enum LiveSkipMap {
+    None,
+    Ntfs {
+        bpc: u64,
+        bitmap: NtfsClusterBitmap,
+    },
+    Apfs {
+        block_size: u64,
+        live_intervals: Vec<(u64, u64)>,
+    },
+}
+
+impl LiveSkipMap {
+    /// If `byte_off` sits inside an allocated live cluster/block, returns the exclusive byte offset
+    /// right after that live region so the scanner can jump past it cleanly.
+    #[inline]
+    fn live_region_end(&self, byte_off: u64) -> Option<u64> {
+        match self {
+            LiveSkipMap::None => None,
+            LiveSkipMap::Ntfs { bpc, bitmap } => {
+                let lcn = byte_off / *bpc;
+                if bitmap.is_cluster_allocated(lcn) {
+                    Some((lcn + 1).saturating_mul(*bpc))
+                } else {
+                    None
+                }
+            }
+            LiveSkipMap::Apfs {
+                block_size,
+                live_intervals,
+            } => {
+                let blk = byte_off / *block_size;
+                find_live_interval_end(live_intervals, blk)
+                    .map(|end_blk| end_blk.saturating_mul(*block_size))
+            }
+        }
+    }
+}
+
 /// Deep Scan engine scanning unallocated/raw sectors by binary file signatures (Magic Bytes).
-/// Works even on Quick-Formatted volumes, corrupted MFT/FAT tables, and FAT32 drives >256 MB.
+/// Works even on Quick-Formatted volumes, corrupted MFT/FAT tables, FAT32 >256 MB, and unencrypted APFS.
 pub struct DeepCarveEngine;
 
-impl ScanEngine for DeepCarveEngine {
-    fn mode(&self) -> ScanMode {
-        ScanMode::DeepCarve
-    }
-
-    fn scan(
+impl DeepCarveEngine {
+    pub fn scan_with_options(
         &self,
         reader: Arc<dyn VolumeReader>,
+        _options: ScanOptions,
         cancel: Arc<AtomicBool>,
         on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
     ) -> Result<ScanOutput> {
@@ -56,16 +95,29 @@ impl ScanEngine for DeepCarveEngine {
             });
         }
 
-        // Best-effort check: reject locked BitLocker volume upfront instead of scanning ciphertext.
+        // Upfront encryption checks: reject BitLocker (-FVE-FS-) and encrypted/mixed-encrypted APFS!
         let mut boot_buf = [0u8; 512];
-        if reader.read_exact_at(0, &mut boot_buf).is_ok() && &boot_buf[3..11] == b"-FVE-FS-" {
+        let has_boot = reader.read_exact_at(0, &mut boot_buf).is_ok();
+        if has_boot && &boot_buf[3..11] == b"-FVE-FS-" {
             return Err(RecoveryError::BitLockerLocked);
         }
 
-        // Best-effort NTFS $Bitmap acceleration: skip live allocated clusters without even reading
-        // them from disk so Deep Scan focuses on unallocated space. Falls back to full raw volume
-        // scan if boot sector / MFT is damaged or quick-formatted.
-        let ntfs_skip_bitmap = try_load_ntfs_bitmap(reader.as_ref(), &boot_buf);
+        let live_skip = if has_boot && &boot_buf[32..36] == b"NXSB" {
+            match collect_container_live_intervals(Arc::clone(&reader), &cancel)? {
+                Some(live_map) => LiveSkipMap::Apfs {
+                    block_size: live_map.block_size,
+                    live_intervals: live_map.intervals,
+                },
+                None => LiveSkipMap::None,
+            }
+        } else if has_boot {
+            match try_load_ntfs_bitmap(reader.as_ref(), &boot_buf) {
+                Some((bpc, bitmap)) => LiveSkipMap::Ntfs { bpc, bitmap },
+                None => LiveSkipMap::None,
+            }
+        } else {
+            LiveSkipMap::None
+        };
 
         let mut dir_table = DirTable::new();
         let dirs = CarvedDirs {
@@ -84,7 +136,12 @@ impl ScanEngine for DeepCarveEngine {
         let mut bad_sector_warnings: u64 = 0;
         let mut cancelled = false;
 
-        let mut chunk_buf = vec![0u8; DEEP_CHUNK_BYTES];
+        // 4096-byte aligned 4 MB buffer + io_align keeps AlignedReader on its 1-syscall fast path
+        // across both 512B and 4Kn drives!
+        let io_align = (reader.sector_size().max(SECTOR_STRIDE as u32)) as u64;
+        let mut aligned_buf = AlignedBuffer::new(DEEP_CHUNK_BYTES);
+        let chunk_buf = aligned_buf.as_mut_slice();
+
         let mut pos: u64 = 0;
         let mut skip_until: u64 = 0;
 
@@ -94,7 +151,6 @@ impl ScanEngine for DeepCarveEngine {
                 break;
             }
 
-            // Advance past already-carved regions BEFORE reading from disk
             if pos < skip_until {
                 pos = skip_until;
                 if pos >= volume_size {
@@ -102,35 +158,58 @@ impl ScanEngine for DeepCarveEngine {
                 }
             }
 
-            // Skip contiguous live allocated NTFS clusters BEFORE issuing disk reads
-            if let Some((bpc, ref bm)) = ntfs_skip_bitmap {
-                let mut skipped_clusters = 0u64;
-                while pos < volume_size && bm.is_cluster_allocated(pos / bpc) {
-                    pos = ((pos / bpc) + 1).saturating_mul(bpc);
-                    skipped_clusters += 1;
-                    if skipped_clusters.is_multiple_of(8192) {
-                        if cancel.load(Ordering::Relaxed) {
-                            cancelled = true;
-                            break;
-                        }
-                        if last_emit.elapsed() >= PROGRESS_INTERVAL {
-                            emit_progress(pos, volume_size, &entries, &category_counts, start_time, on_progress);
-                            last_emit = Instant::now();
-                        }
-                    }
-                }
-                if cancelled || pos >= volume_size {
+            // Skip contiguous live allocated clusters/blocks BEFORE issuing disk reads
+            let mut skipped_steps = 0u64;
+            while pos < volume_size {
+                let Some(next_end) = live_skip.live_region_end(pos) else {
+                    break;
+                };
+                if next_end <= pos {
                     break;
                 }
+                pos = next_end;
+                skipped_steps += 1;
+                if skipped_steps.is_multiple_of(8192) {
+                    if cancel.load(Ordering::Relaxed) {
+                        cancelled = true;
+                        break;
+                    }
+                    if last_emit.elapsed() >= PROGRESS_INTERVAL {
+                        emit_progress(
+                            pos,
+                            volume_size,
+                            &entries,
+                            &category_counts,
+                            start_time,
+                            on_progress,
+                        );
+                        last_emit = Instant::now();
+                    }
+                }
             }
-
-            let want = ((volume_size - pos) as usize).min(DEEP_CHUNK_BYTES);
-            let aligned_want = (want / SECTOR_STRIDE) * SECTOR_STRIDE;
-            if aligned_want == 0 {
+            if cancelled || pos >= volume_size {
                 break;
             }
 
-            match reader.read_at(pos, &mut chunk_buf[..aligned_want]) {
+            // Align disk read start down to `io_align` (4096 on 4Kn) while ensuring `skip_until`
+            // prevents re-scanning any bytes before `pos` inside `scan_buffer`.
+            let read_pos = (pos / io_align) * io_align;
+            if skip_until < pos {
+                skip_until = pos;
+            }
+
+            let avail = (volume_size - read_pos).min(DEEP_CHUNK_BYTES as u64);
+            let aligned_want = ((avail / io_align) * io_align) as usize;
+            let read_want = if aligned_want > 0 {
+                aligned_want
+            } else {
+                ((avail as usize) / SECTOR_STRIDE) * SECTOR_STRIDE
+            };
+            if read_want == 0 {
+                break;
+            }
+
+            match reader.read_at(read_pos, &mut chunk_buf[..read_want]) {
                 Ok(0) => break,
                 Ok(n) => {
                     let usable = (n / SECTOR_STRIDE) * SECTOR_STRIDE;
@@ -139,9 +218,9 @@ impl ScanEngine for DeepCarveEngine {
                     }
                     let did_cancel = scan_buffer(
                         &chunk_buf[..usable],
-                        pos,
+                        read_pos,
                         reader.as_ref(),
-                        &ntfs_skip_bitmap,
+                        &live_skip,
                         &dirs,
                         &cancel,
                         &mut skip_until,
@@ -152,38 +231,45 @@ impl ScanEngine for DeepCarveEngine {
                         cancelled = true;
                         break;
                     }
-                    pos += usable as u64;
+                    pos = read_pos + usable as u64;
                 }
                 Err(RecoveryError::DeviceDisconnected) => {
                     return Err(RecoveryError::DeviceDisconnected);
                 }
                 Err(RecoveryError::BadSector { .. }) => {
-                    // Fall back to 64 KB sub-chunks within this 4 MB window so healthy sectors
-                    // adjacent to a bad sector are still scanned without 64x retry stalls!
-                    let window_end = pos.saturating_add(aligned_want as u64).min(volume_size);
-                    let mut sub_pos = pos;
+                    // Fall back to 64 KB aligned sub-chunks within this 4 MB window.
+                    let window_end = read_pos.saturating_add(read_want as u64).min(volume_size);
+                    let mut sub_pos = read_pos;
                     while sub_pos < window_end {
                         if cancel.load(Ordering::Relaxed) {
                             cancelled = true;
                             break;
                         }
                         if sub_pos < skip_until {
-                            sub_pos = skip_until.min(window_end);
-                            continue;
+                            let next = (skip_until / io_align) * io_align;
+                            if next > sub_pos {
+                                sub_pos = next.min(window_end);
+                                continue;
+                            }
                         }
-                        let sub_want = ((window_end - sub_pos) as usize).min(BAD_SUBCHUNK_BYTES);
-                        let sub_aligned = (sub_want / SECTOR_STRIDE) * SECTOR_STRIDE;
-                        if sub_aligned == 0 {
+                        let sub_avail = (window_end - sub_pos).min(BAD_SUBCHUNK_BYTES as u64);
+                        let sub_aligned = ((sub_avail / io_align) * io_align) as usize;
+                        let sub_want = if sub_aligned > 0 {
+                            sub_aligned
+                        } else {
+                            ((sub_avail as usize) / SECTOR_STRIDE) * SECTOR_STRIDE
+                        };
+                        if sub_want == 0 {
                             break;
                         }
-                        match reader.read_at(sub_pos, &mut chunk_buf[..sub_aligned]) {
+                        match reader.read_at(sub_pos, &mut chunk_buf[..sub_want]) {
                             Ok(n) if n >= SECTOR_STRIDE => {
                                 let usable = (n / SECTOR_STRIDE) * SECTOR_STRIDE;
                                 let did_cancel = scan_buffer(
                                     &chunk_buf[..usable],
                                     sub_pos,
                                     reader.as_ref(),
-                                    &ntfs_skip_bitmap,
+                                    &live_skip,
                                     &dirs,
                                     &cancel,
                                     &mut skip_until,
@@ -202,7 +288,7 @@ impl ScanEngine for DeepCarveEngine {
                             }
                             Err(RecoveryError::BadSector { .. }) => {
                                 bad_sector_warnings += 1;
-                                sub_pos = sub_pos.saturating_add(sub_aligned as u64);
+                                sub_pos = sub_pos.saturating_add(sub_want as u64);
                             }
                             Err(e) => return Err(e),
                         }
@@ -216,7 +302,14 @@ impl ScanEngine for DeepCarveEngine {
             }
 
             if last_emit.elapsed() >= PROGRESS_INTERVAL {
-                emit_progress(pos, volume_size, &entries, &category_counts, start_time, on_progress);
+                emit_progress(
+                    pos,
+                    volume_size,
+                    &entries,
+                    &category_counts,
+                    start_time,
+                    on_progress,
+                );
                 last_emit = Instant::now();
             }
         }
@@ -243,12 +336,27 @@ impl ScanEngine for DeepCarveEngine {
     }
 }
 
+impl ScanEngine for DeepCarveEngine {
+    fn mode(&self) -> ScanMode {
+        ScanMode::DeepCarve
+    }
+
+    fn scan(
+        &self,
+        reader: Arc<dyn VolumeReader>,
+        cancel: Arc<AtomicBool>,
+        on_progress: &(dyn Fn(ScanProgress) + Send + Sync),
+    ) -> Result<ScanOutput> {
+        self.scan_with_options(reader, ScanOptions::default(), cancel, on_progress)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn scan_buffer(
     buf: &[u8],
     base_off: u64,
     reader: &dyn VolumeReader,
-    ntfs_skip_bitmap: &Option<(u64, NtfsClusterBitmap)>,
+    live_skip: &LiveSkipMap,
     dirs: &CarvedDirs,
     cancel: &AtomicBool,
     skip_until: &mut u64,
@@ -263,22 +371,18 @@ fn scan_buffer(
         let cur_off = base_off + rel as u64;
         if cur_off < *skip_until {
             let jump = (*skip_until - cur_off) as usize;
-            rel = rel.saturating_add(jump.max(SECTOR_STRIDE));
+            let aligned_jump = jump.div_ceil(SECTOR_STRIDE) * SECTOR_STRIDE;
+            rel = rel.saturating_add(aligned_jump.max(SECTOR_STRIDE));
             continue;
         }
 
-        // Skip live allocated NTFS clusters when bitmap is available
-        if let Some((bpc, ref bm)) = ntfs_skip_bitmap {
-            let lcn = cur_off / bpc;
-            if bm.is_cluster_allocated(lcn) {
-                *skip_until = (lcn + 1).saturating_mul(*bpc);
-                rel += SECTOR_STRIDE;
-                continue;
-            }
+        if let Some(live_end) = live_skip.live_region_end(cur_off) {
+            *skip_until = live_end;
+            rel += SECTOR_STRIDE;
+            continue;
         }
 
         let sector = &buf[rel..rel + SECTOR_STRIDE];
-        // Fast skip all-zero sectors (TRIMmed / empty space) before signature checks
         if sector[0..16] == [0u8; 16] {
             rel += SECTOR_STRIDE;
             continue;
@@ -313,7 +417,6 @@ fn scan_buffer(
                 }]),
             ));
 
-            // Advance past carved file boundary (aligned up to next 512B sector)
             *skip_until = (hit.disk_offset + hit.byte_len).div_ceil(SECTOR_STRIDE as u64)
                 * SECTOR_STRIDE as u64;
         }
@@ -357,7 +460,6 @@ fn try_load_ntfs_bitmap(
     };
     validate_mft_runs(&mft_runs, reader.volume_size()).ok()?;
 
-    // Record 6 = $Bitmap
     let target_logical = 6 * boot.mft_record_size as u64;
     let mut cur = 0u64;
     let mut rec6_off = None;

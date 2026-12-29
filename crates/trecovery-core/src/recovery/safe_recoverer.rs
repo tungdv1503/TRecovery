@@ -6,7 +6,7 @@ use crate::io::VolumeReader;
 use crate::recovery::entry_reader::stream_entry_to_writer;
 use crate::recovery::volume_guard::{
     is_reparse_point, resolve_path_volume_guid, sanitize_component, sanitize_relative_segments,
-    to_extended_path, validate_destination,
+    to_extended_path, validate_destination_with_disk,
 };
 use serde::{Deserialize, Serialize};
 use std::fs::{File, OpenOptions};
@@ -59,9 +59,11 @@ pub fn recover_entries(
     let ids = session.resolve_selection(selection);
     let (file_count, total_bytes, max_file_size, largest_name) = session.selection_stats(selection);
 
-    // Unconditionally re-enforce Hard Overwrite Guard, UNC block, free space, and FAT32 4 GiB limit.
-    let check = validate_destination(
+    // Unconditionally re-enforce Hard Overwrite Guard (both Volume GUID and PhysicalDisk!),
+    // UNC block, free space, and FAT32 4 GiB limit.
+    let check = validate_destination_with_disk(
         reader.volume_guid(),
+        reader.physical_disk_number(),
         dest_root,
         total_bytes,
         max_file_size,

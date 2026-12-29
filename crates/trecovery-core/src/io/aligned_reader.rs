@@ -134,4 +134,8 @@ impl<R: VolumeReader> VolumeReader for AlignedReader<R> {
     fn volume_guid(&self) -> Option<&str> {
         self.inner.volume_guid()
     }
+
+    fn physical_disk_number(&self) -> Option<u32> {
+        self.inner.physical_disk_number()
+    }
 }

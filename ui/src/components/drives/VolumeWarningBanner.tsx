@@ -9,10 +9,15 @@ interface VolumeWarningBannerProps {
 
 export function VolumeWarningBanner({ appStatus, volume }: VolumeWarningBannerProps) {
   const t = useT();
-  const udfMatchesVolume =
+  const udfMatchesGuid =
     Boolean(appStatus?.udf_volume_guid) &&
     Boolean(volume?.volume_guid) &&
     appStatus!.udf_volume_guid!.toLowerCase() === volume!.volume_guid.toLowerCase();
+  const udfMatchesPhysicalDisk =
+    volume?.physical_disk_number !== undefined &&
+    volume?.physical_disk_number !== null &&
+    Boolean(appStatus?.udf_physical_disks?.includes(volume.physical_disk_number));
+  const udfMatchesVolume = udfMatchesGuid || udfMatchesPhysicalDisk;
 
   return (
     <div className="space-y-2.5">

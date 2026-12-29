@@ -1,13 +1,14 @@
 # TRecovery
 
-Lightweight (`<= 15 MB`), memory-safe Windows 10/11 desktop application for recovering permanently deleted files from **NTFS**, **FAT32**, and **exFAT** volumes. Built with **Rust Core + Tauri v2 (React/TypeScript + Tailwind CSS)**.
+Lightweight (`<= 15 MB`), memory-safe Windows 10/11 desktop application for recovering permanently deleted files from **NTFS**, **FAT32**, **exFAT**, and external macOS **APFS** drives (live read-only browsing + CoW checkpoint deleted recovery + Deep Scan). Built with **Rust Core + Tauri v2 (React/TypeScript + Tailwind CSS)**.
 
-## Features (MVP v1 + Phase 2 Deep Scan)
+## Features
 
 - **Read-Only Quick Scan Engine (`trecovery-core`):**
   - **NTFS:** Fragmented `$MFT` data runs, USA fixup verification, unnamed `$DATA` selection (ignores `:Zone.Identifier` ADS), inline USA-fixed resident payloads, **`$ATTRIBUTE_LIST (0x20)` VCN-ordered multi-extent stitching**, sequence-aware deleted folder reconstruction (`seq`/`seq-1` + `_LostFiles`), RAM-only `$Bitmap` health scoring, bad-sector per-record fallback.
   - **FAT32:** 8.3 & checksum-verified deleted LFN reconstruction, cycle-safe BFS, Windows `DIR_FstClusHI` zeroing warning on >256 MB volumes.
   - **exFAT:** 32-bit FAT table chain traversal for live `NoFatChain == 0` folders, Allocation Bitmap health scoring, transparent fragmentation warnings.
+  - **macOS APFS (External GPT Drives on Windows):** Pure-Rust CRC32-verified 512B/4Kn GPT parser + `SubRangeVolumeReader`, Fletcher-64 verification, `NXSB` Checkpoint Descriptor Ring, `Physical`/`Virtual` B-Tree + `OMAP` greatest-`<=` lookup, multi-volume `APSB` discovery, live file browsing (`j_drec_hashed_key_t` & `j_drec_key_t`, 8-byte aligned `INO_EXT_TYPE_DSTREAM`, sparse tails), O(1)-pruned CoW historical checkpoint diffing for deleted files, FileVault (`ApfsEncrypted`) & Apple `decmpfs` detection.
 - **Deep Scan / File Carving Engine (`ScanMode::DeepCarve`):**
   - Sector-aligned 4 MB streaming carver with structural length/footer validators for **JPEG, PNG (`IEND`), GIF, WebP, BMP, PDF (`%%EOF`), ZIP & Office OOXML (`DOCX`/`XLSX`/`PPTX`), MP4/MOV (ISO BMFF atoms), MP3 (`ID3v2` + MPEG frames), WAV, 7z, and SQLite3**.
   - Rescues files from **Quick-Formatted drives**, corrupted `$MFT`/FAT tables, and **FAT32 drives >256 MB**; automatically skips live allocated NTFS clusters when `$Bitmap` is intact.

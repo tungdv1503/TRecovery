@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Play, ShieldCheck, X } from "lucide-react";
 import { useT } from "../../i18n";
-import { formatBytes } from "../../lib/formatters";
+import { formatBytes, formatVolumeMountLabel } from "../../lib/formatters";
 import type { ScanMode, VolumeInfo } from "../../types/ipc";
 
 interface ScanConfirmModalProps {
@@ -34,8 +34,9 @@ export function ScanConfirmModal({
 
   if (!open || !volume) return null;
 
-  const mountLabel = volume.mount_points[0] ?? volume.device_path;
+  const mountLabel = formatVolumeMountLabel(volume);
   const volumeTitle = `${mountLabel} (${volume.label || "Local Disk"})`;
+  const hasFreeBytes = volume.free_bytes !== null && volume.free_bytes !== undefined;
   const modeTitle =
     scanMode === "QuickScan" ? t("drives.mode.quickTitle") : t("drives.mode.deepTitle");
 
@@ -81,10 +82,14 @@ export function ScanConfirmModal({
                 {volume.filesystem} · {volume.media_type}
               </span>
               <span>
-                {t("drives.freeOf", {
-                  free: formatBytes(volume.free_bytes),
-                  total: formatBytes(volume.total_bytes),
-                })}
+                {hasFreeBytes
+                  ? t("drives.freeOf", {
+                      free: formatBytes(volume.free_bytes ?? 0),
+                      total: formatBytes(volume.total_bytes),
+                    })
+                  : t("drives.totalCapacity", {
+                      total: formatBytes(volume.total_bytes),
+                    })}
               </span>
             </div>
           </div>

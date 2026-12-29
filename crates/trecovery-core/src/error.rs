@@ -18,6 +18,9 @@ pub enum RecoveryError {
     #[error("Volume is locked with BitLocker encryption and cannot be scanned")]
     BitLockerLocked,
 
+    #[error("APFS volume is encrypted with FileVault and cannot be scanned without decryption")]
+    ApfsEncrypted,
+
     #[error("Unsupported filesystem: {0}")]
     UnsupportedFilesystem(String),
 

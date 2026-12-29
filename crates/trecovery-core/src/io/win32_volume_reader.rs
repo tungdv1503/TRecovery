@@ -1,7 +1,9 @@
 //! Windows read-only raw volume reader (`\\.\X:` or `\\?\Volume{GUID}`).
 
 use crate::error::{RecoveryError, Result};
-use crate::io::{normalize_volume_guid, validate_win32_device_path, VolumeReader};
+use crate::io::{
+    normalize_volume_guid, validate_physical_disk_path, validate_win32_device_path, VolumeReader,
+};
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::sync::Mutex;
@@ -51,14 +53,15 @@ impl Drop for OwnedHandle {
 /// Safe Eject is never blocked.
 pub struct Win32VolumeReader {
     device_path: String,
-    volume_guid: String,
+    volume_guid: Option<String>,
+    physical_disk_number: Option<u32>,
     sector_size: u32,
     volume_size: u64,
     pool: Mutex<Vec<OwnedHandle>>,
 }
 
 impl Win32VolumeReader {
-    /// Opens a Windows raw volume read-only (`GENERIC_READ`).
+    /// Opens a Windows mounted raw volume read-only (`GENERIC_READ`).
     /// `device_path` must have NO trailing backslash (`\\.\C:` or `\\?\Volume{GUID}`).
     pub fn open(device_path: &str, canonical_volume_guid: &str) -> Result<Self> {
         validate_win32_device_path(device_path)?;
@@ -70,7 +73,29 @@ impl Win32VolumeReader {
 
         Ok(Self {
             device_path: device_path.to_string(),
-            volume_guid: normalize_volume_guid(canonical_volume_guid),
+            volume_guid: Some(normalize_volume_guid(canonical_volume_guid)),
+            physical_disk_number: None,
+            sector_size,
+            volume_size,
+            pool: Mutex::new(handles),
+        })
+    }
+
+    /// Opens a Windows raw physical disk (`\\.\PhysicalDrive<N>`) strictly read-only (`GENERIC_READ`).
+    /// Callers MUST wrap this inside `AlignedReader` and confine partition I/O with `SubRangeVolumeReader`.
+    pub fn open_physical_disk(disk_num: u32) -> Result<Self> {
+        let device_path = format!(r"\\.\PhysicalDrive{disk_num}");
+        let parsed = validate_physical_disk_path(&device_path)?;
+        let handle = open_raw_handle(&device_path)?;
+        let (sector_size, volume_size) = query_geometry_and_length(handle.0)?;
+
+        let mut handles = Vec::with_capacity(MAX_POOLED_HANDLES);
+        handles.push(handle);
+
+        Ok(Self {
+            device_path,
+            volume_guid: None,
+            physical_disk_number: Some(parsed),
             sector_size,
             volume_size,
             pool: Mutex::new(handles),
@@ -124,7 +149,11 @@ impl VolumeReader for Win32VolumeReader {
     }
 
     fn volume_guid(&self) -> Option<&str> {
-        Some(&self.volume_guid)
+        self.volume_guid.as_deref()
+    }
+
+    fn physical_disk_number(&self) -> Option<u32> {
+        self.physical_disk_number
     }
 }
 

@@ -98,9 +98,16 @@ export function PreviewDrawer() {
         {detail && (
           <>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="truncate text-xs font-semibold text-slate-100" title={detail.name}>
-                {detail.name}
-              </p>
+              <div className="flex min-w-0 items-center gap-1.5">
+                {!detail.is_deleted && (
+                  <span className="shrink-0 rounded border border-sky-500/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                    {t("badge.live")}
+                  </span>
+                )}
+                <p className="truncate text-xs font-semibold text-slate-100" title={detail.name}>
+                  {detail.name}
+                </p>
+              </div>
               <HealthBadge health={detail.health} />
             </div>
 

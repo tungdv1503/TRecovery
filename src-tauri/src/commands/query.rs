@@ -36,6 +36,7 @@ pub struct EntryDetail {
     pub name: String,
     pub dir_path: String,
     pub is_lost_file: bool,
+    pub is_deleted: bool,
     pub size: u64,
     pub modified_at: Option<i64>,
     pub category: FileCategory,
@@ -82,7 +83,7 @@ pub async fn query_entries(
                 if probed >= MAX_LAZY_TRIM_PROBES_PER_PAGE {
                     break;
                 }
-                if item.health == RecoveryHealth::Good && item.size > 0 {
+                if item.is_deleted && item.health == RecoveryHealth::Good && item.size > 0 {
                     if let Some(entry) = session.get_entry(item.id) {
                         item.health = probe_trimmed_suspected(entry, reader.as_ref(), true);
                         probed += 1;
@@ -149,6 +150,7 @@ pub async fn get_entry_detail(
             name: entry.name.to_string(),
             dir_path: session.dir_path(entry.parent_dir_idx).to_string(),
             is_lost_file: entry.is_lost_file,
+            is_deleted: entry.is_deleted,
             size: entry.size,
             modified_at: entry.modified_at,
             category: entry.category,

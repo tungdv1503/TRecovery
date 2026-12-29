@@ -27,12 +27,14 @@ export function DriveGrid({ onRefresh, onStartScan }: DriveGridProps) {
     selectedVolume !== null &&
     (selectedVolume.filesystem === "Ntfs" ||
       selectedVolume.filesystem === "Fat32" ||
-      selectedVolume.filesystem === "ExFat");
+      selectedVolume.filesystem === "ExFat" ||
+      selectedVolume.filesystem === "Apfs");
 
-  // Deep Scan works even on RAW/formatted (Unknown) volumes, while BitLockerLocked stays blocked.
+  // Deep Scan works even on RAW/formatted (Unknown) volumes; BitLocker & FileVault APFS stay blocked.
   const canScan =
     selectedVolume !== null &&
     selectedVolume.filesystem !== "BitLockerLocked" &&
+    selectedVolume.filesystem !== "ApfsEncrypted" &&
     (scanMode === "DeepCarve" || isKnownFs);
 
   // Close confirmation modal if the selected volume is cleared or becomes unscannable

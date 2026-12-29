@@ -1,7 +1,9 @@
 //! Portable mode WebView2 User Data Folder isolation, writability probing, and reparse-safe cleanup.
 
 use std::path::{Path, PathBuf};
-use trecovery_core::recovery::{is_reparse_point, resolve_path_volume_guid};
+use trecovery_core::recovery::{
+    is_reparse_point, resolve_path_volume_guid, resolve_volume_physical_disks,
+};
 
 /// Compiled-in Portable flag (never inferred from executable filename).
 pub const IS_PORTABLE_BUILD: bool = cfg!(feature = "portable");
@@ -10,6 +12,7 @@ pub const IS_PORTABLE_BUILD: bool = cfg!(feature = "portable");
 pub struct PortableUdfConfig {
     pub custom_data_dir: Option<PathBuf>,
     pub udf_volume_guid: Option<String>,
+    pub udf_physical_disks: Vec<u32>,
 }
 
 /// Resolves WebView2 `data_directory` before the main window is created so Portable runs from USB
@@ -50,21 +53,31 @@ pub fn prepare_webview_udf() -> Result<PortableUdfConfig, String> {
         })?;
 
         let guid = resolve_path_volume_guid(&pid_dir).ok();
+        let disks = guid
+            .as_deref()
+            .and_then(|g| resolve_volume_physical_disks(g).ok())
+            .unwrap_or_default();
         return Ok(PortableUdfConfig {
             custom_data_dir: Some(pid_dir),
             udf_volume_guid: guid,
+            udf_physical_disks: disks,
         });
     }
 
-    // Standard installed mode: record %LOCALAPPDATA%'s Volume GUID so Screen 1 can warn if user scans C:\.
+    // Standard installed mode: record %LOCALAPPDATA%'s Volume GUID + physical disks so Screen 1 can warn.
     let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
     let guid = local_app_data
         .as_deref()
         .and_then(|p| resolve_path_volume_guid(p).ok());
+    let disks = guid
+        .as_deref()
+        .and_then(|g| resolve_volume_physical_disks(g).ok())
+        .unwrap_or_default();
 
     Ok(PortableUdfConfig {
         custom_data_dir: None,
         udf_volume_guid: guid,
+        udf_physical_disks: disks,
     })
 }
 

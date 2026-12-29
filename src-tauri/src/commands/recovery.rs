@@ -10,8 +10,9 @@ use tauri::ipc::Channel;
 use tauri::State;
 use trecovery_core::index::SelectionSpec;
 use trecovery_core::recovery::{
-    recover_entries as core_recover_entries, validate_destination as core_validate_destination,
-    DestinationCheck, RecoveryProgress, RecoveryReport,
+    recover_entries as core_recover_entries,
+    validate_destination_with_disk as core_validate_destination_with_disk, DestinationCheck,
+    RecoveryProgress, RecoveryReport,
 };
 
 #[derive(Debug, Clone, Deserialize)]
@@ -45,8 +46,9 @@ pub async fn validate_destination(
         let (_count, required_bytes, max_file_size, largest_name) =
             session.selection_stats(&selection);
         let path = PathBuf::from(&dest_path);
-        match core_validate_destination(
+        match core_validate_destination_with_disk(
             reader.volume_guid(),
+            reader.physical_disk_number(),
             &path,
             required_bytes,
             max_file_size,

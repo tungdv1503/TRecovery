@@ -1,18 +1,24 @@
 import {
   Archive,
   File,
+  FileCheck2,
   FileText,
   Film,
   FolderSearch,
   Image as ImageIcon,
   Layers,
   Music,
+  Trash2,
 } from "lucide-react";
 import { useT } from "../../i18n";
 import { useRecoveryStore } from "../../store/recovery-store";
-import type { FileCategory, RecoveryHealth } from "../../types/ipc";
+import type { EntryStatusFilter, FileCategory, RecoveryHealth } from "../../types/ipc";
 
-const CATEGORIES: Array<{ key: FileCategory | null; countKey: keyof ReturnType<typeof useRecoveryStore.getState>["categoryCounts"]; icon: typeof Layers }> = [
+const CATEGORIES: Array<{
+  key: FileCategory | null;
+  countKey: keyof ReturnType<typeof useRecoveryStore.getState>["categoryCounts"];
+  icon: typeof Layers;
+}> = [
   { key: null, countKey: "all", icon: Layers },
   { key: "Images", countKey: "images", icon: ImageIcon },
   { key: "Documents", countKey: "documents", icon: FileText },
@@ -34,18 +40,64 @@ export function FilterSidebar() {
   const t = useT();
   const filter = useRecoveryStore((s) => s.filter);
   const counts = useRecoveryStore((s) => s.categoryCounts);
+  const liveCount = useRecoveryStore((s) => s.liveCount);
+  const deletedCount = useRecoveryStore((s) => s.deletedCount);
   const setFilter = useRecoveryStore((s) => s.setFilter);
 
   const toggleHealth = (h: RecoveryHealth) => {
     const current = filter.health ?? [];
-    const next = current.includes(h)
-      ? current.filter((x) => x !== h)
-      : [...current, h];
+    const next = current.includes(h) ? current.filter((x) => x !== h) : [...current, h];
     setFilter({ health: next.length > 0 ? next : null });
   };
 
+  const stateOptions: Array<{
+    key: EntryStatusFilter;
+    label: string;
+    count: number;
+    icon: typeof Layers;
+  }> = [
+    { key: "All", label: t("filter.stateAll"), count: liveCount + deletedCount, icon: Layers },
+    { key: "LiveOnly", label: t("filter.stateLive"), count: liveCount, icon: FileCheck2 },
+    { key: "DeletedOnly", label: t("filter.stateDeleted"), count: deletedCount, icon: Trash2 },
+  ];
+
   return (
     <aside className="flex w-56 shrink-0 flex-col gap-5 overflow-y-auto border-r border-slate-800 bg-slate-900/40 p-3.5">
+      {liveCount > 0 && (
+        <div>
+          <h3 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            {t("filter.state")}
+          </h3>
+          <div className="space-y-0.5">
+            {stateOptions.map(({ key, label, count, icon: Icon }) => {
+              const active = filter.entry_status === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilter({ entry_status: key })}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition ${
+                    active
+                      ? key === "LiveOnly"
+                        ? "bg-sky-500/15 font-medium text-sky-300"
+                        : "bg-emerald-500/15 font-medium text-emerald-300"
+                      : "text-slate-300 hover:bg-slate-800/70"
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="h-3.5 w-3.5 opacity-80" />
+                    {label}
+                  </span>
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    {count.toLocaleString()}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div>
         <h3 className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           {t("filter.categories")}
@@ -118,7 +170,7 @@ export function FilterSidebar() {
             }`}
           >
             <FolderSearch className="h-3.5 w-3.5" />
-            {t("filter.allDeleted")}
+            {t("filter.allPaths")}
           </button>
           <button
             type="button"

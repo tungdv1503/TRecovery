@@ -1,10 +1,19 @@
 // Strict TypeScript DTOs matching Rust serde contracts in `trecovery-core` and `src-tauri`.
 
-export type FilesystemType = "Ntfs" | "Fat32" | "ExFat" | "BitLockerLocked" | "Unknown";
+export type FilesystemType =
+  | "Ntfs"
+  | "Fat32"
+  | "ExFat"
+  | "Apfs"
+  | "ApfsEncrypted"
+  | "BitLockerLocked"
+  | "Unknown";
 
 export type MediaType = "Hdd" | "Ssd" | "UsbFlash" | "UsbExternal" | "SdCard" | "Unknown";
 
 export type FileCategory = "Images" | "Documents" | "Video" | "Audio" | "Archives" | "Other";
+
+export type EntryStatusFilter = "All" | "LiveOnly" | "DeletedOnly";
 
 export type RecoveryHealth =
   | "Good"
@@ -27,6 +36,7 @@ export interface AppStatus {
   is_elevated: boolean;
   is_portable: boolean;
   udf_volume_guid: string | null;
+  udf_physical_disks: number[];
 }
 
 export interface VolumeInfo {
@@ -36,10 +46,14 @@ export interface VolumeInfo {
   label: string;
   filesystem: FilesystemType;
   total_bytes: number;
-  free_bytes: number;
+  free_bytes: number | null;
   sector_size: number;
   media_type: MediaType;
   trim_likely: boolean;
+  partition_offset?: number | null;
+  partition_length?: number | null;
+  physical_disk_number?: number | null;
+  apfs_volume_index?: number | null;
 }
 
 export interface CategoryStats {
@@ -64,6 +78,8 @@ export interface ScanSummary {
   session_id: number;
   mode: ScanMode;
   total_found: number;
+  live_count: number;
+  deleted_count: number;
   category_counts: CategoryStats;
   cancelled: boolean;
   bad_sector_warnings: number;
@@ -76,6 +92,7 @@ export interface FilterCriteria {
   min_size?: number | null;
   max_size?: number | null;
   lost_files_only: boolean;
+  entry_status: EntryStatusFilter;
 }
 
 export interface SortSpec {
@@ -96,6 +113,7 @@ export interface QueryItem {
   name: string;
   dir_path: string;
   is_lost_file: boolean;
+  is_deleted: boolean;
   size: number;
   modified_at: number | null;
   category: FileCategory;
@@ -108,6 +126,8 @@ export interface QueryPage {
   total_matched_bytes: number;
   items: QueryItem[];
   category_counts: CategoryStats;
+  live_count: number;
+  deleted_count: number;
 }
 
 export interface EntryDetail {
@@ -115,6 +135,7 @@ export interface EntryDetail {
   name: string;
   dir_path: string;
   is_lost_file: boolean;
+  is_deleted: boolean;
   size: number;
   modified_at: number | null;
   category: FileCategory;

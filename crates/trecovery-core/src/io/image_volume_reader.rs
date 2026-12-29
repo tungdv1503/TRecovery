@@ -57,4 +57,8 @@ impl VolumeReader for ImageVolumeReader {
     fn volume_guid(&self) -> Option<&str> {
         None
     }
+
+    fn physical_disk_number(&self) -> Option<u32> {
+        None
+    }
 }

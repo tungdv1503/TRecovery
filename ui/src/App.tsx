@@ -59,6 +59,8 @@ export default function App() {
       completeScanState(
         summary.session_id,
         summary.category_counts,
+        summary.live_count,
+        summary.deleted_count,
         summary.cancelled,
         summary.bad_sector_warnings
       );

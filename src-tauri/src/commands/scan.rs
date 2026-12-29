@@ -1,4 +1,5 @@
-//! Single-flight Quick Scan orchestration with throttled progress channels and partial-result cancel.
+//! Single-flight Quick Scan & Deep Scan orchestration with server-side encryption gate,
+//! PhysicalDriveN hot-swap TOCTOU re-verification, throttled progress channels, and partial-result cancel.
 
 use crate::error::{ApiError, ApiResult};
 use crate::state::{ActiveSession, AppState, JobState};
@@ -7,16 +8,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::ipc::Channel;
 use tauri::State;
+use trecovery_core::diagnostics::FilesystemType;
 use trecovery_core::fs::types::{CategoryStats, ScanProgress};
 use trecovery_core::index::ScanSession;
 use trecovery_core::io::{AlignedReader, VolumeReader};
-use trecovery_core::scanner::{run_scan, ScanMode};
+use trecovery_core::scanner::{run_scan_with_options, ScanMode, ScanOptions};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ScanSummary {
     pub session_id: u64,
     pub mode: ScanMode,
     pub total_found: u64,
+    pub live_count: u64,
+    pub deleted_count: u64,
     pub category_counts: CategoryStats,
     pub cancelled: bool,
     pub bad_sector_warnings: u64,
@@ -40,6 +44,17 @@ pub async fn start_scan(
             )
         })?
     };
+
+    // Server-side encryption gate: reject locked BitLocker & FileVault APFS BEFORE opening raw device!
+    match volume_info.filesystem {
+        FilesystemType::BitLockerLocked => {
+            return Err(ApiError::from(trecovery_core::RecoveryError::BitLockerLocked));
+        }
+        FilesystemType::ApfsEncrypted => {
+            return Err(ApiError::from(trecovery_core::RecoveryError::ApfsEncrypted));
+        }
+        _ => {}
+    }
 
     let session_id = state.allocate_session_id();
     let cancel = Arc::new(AtomicBool::new(false));
@@ -77,27 +92,27 @@ pub async fn start_scan(
         *active = None;
     }
 
-    let device_path = volume_info.device_path.clone();
-    let canonical_guid = volume_info.volume_guid.clone();
+    let vol_for_worker = volume_info.clone();
     let cancel_worker = Arc::clone(&cancel);
 
     let scan_res = tokio::task::spawn_blocking(move || {
         #[cfg(windows)]
-        let reader: Arc<dyn VolumeReader> = {
-            let raw = trecovery_core::io::Win32VolumeReader::open(&device_path, &canonical_guid)?;
-            Arc::new(AlignedReader::new(raw))
-        };
+        let reader: Arc<dyn VolumeReader> = open_verified_reader(&vol_for_worker)?;
         #[cfg(not(windows))]
         let reader: Arc<dyn VolumeReader> = {
-            let _ = (&device_path, &canonical_guid);
+            let _ = &vol_for_worker;
             return Err(trecovery_core::RecoveryError::UnsupportedFilesystem(
                 "Live volume scanning requires Windows".into(),
             ));
         };
 
-        let output = run_scan(scan_mode, Arc::clone(&reader), cancel_worker, &|progress| {
-            let _ = on_event.send(progress);
-        })?;
+        let options = ScanOptions {
+            apfs_volume_index: vol_for_worker.apfs_volume_index,
+        };
+        let output =
+            run_scan_with_options(scan_mode, Arc::clone(&reader), options, cancel_worker, &|p| {
+                let _ = on_event.send(p);
+            })?;
         Ok::<_, trecovery_core::RecoveryError>((reader, ScanSession::from_output(output)))
     })
     .await;
@@ -114,10 +129,13 @@ pub async fn start_scan(
         .map_err(|_| ApiError::new("INTERNAL_ERROR", "Scan worker panicked"))?
         .map_err(ApiError::from)?;
 
+    let (live_count, deleted_count) = session.live_and_deleted_counts();
     let summary = ScanSummary {
         session_id,
         mode: scan_mode,
         total_found: session.len() as u64,
+        live_count,
+        deleted_count,
         category_counts: session.category_counts(),
         cancelled: session.cancelled,
         bad_sector_warnings: session.bad_sector_warnings,
@@ -135,6 +153,76 @@ pub async fn start_scan(
     }
 
     Ok(summary)
+}
+
+#[cfg(windows)]
+fn open_verified_reader(
+    vol: &trecovery_core::diagnostics::VolumeInfo,
+) -> trecovery_core::Result<Arc<dyn VolumeReader>> {
+    use trecovery_core::fs::apfs::container::load_checkpoints;
+    use trecovery_core::io::gpt::parse_gpt_partitions;
+    use trecovery_core::io::{SubRangeVolumeReader, Win32VolumeReader};
+    use trecovery_core::RecoveryError;
+
+    // Unmounted GPT partition on \\.\PhysicalDriveN -> re-verify GPT GUIDs + APFS nx_uuid against hot-swap TOCTOU!
+    if let (Some(disk_num), Some(part_off), Some(part_len)) = (
+        vol.physical_disk_number,
+        vol.partition_offset,
+        vol.partition_length,
+    ) {
+        let raw_disk = Win32VolumeReader::open_physical_disk(disk_num)?;
+        // Always place AlignedReader INSIDE SubRangeVolumeReader for 4Kn/Win32 alignment safety.
+        let aligned_disk: Arc<dyn VolumeReader> = Arc::new(AlignedReader::new(raw_disk));
+
+        let gpt = parse_gpt_partitions(aligned_disk.as_ref()).map_err(|_| {
+            RecoveryError::InvalidVolumePath(
+                "Disk GPT changed or was disconnected since drive refresh; please refresh drives"
+                    .into(),
+            )
+        })?;
+        if let Some(ref expected_disk_guid) = vol.gpt_disk_guid {
+            if &gpt.disk_guid != expected_disk_guid {
+                return Err(RecoveryError::InvalidVolumePath(
+                    "Physical disk identity changed (hot-swap detected); please refresh drives"
+                        .into(),
+                ));
+            }
+        }
+        let matched_part = gpt.partitions.iter().find(|p| {
+            p.start_byte == part_off
+                && p.byte_len == part_len
+                && vol
+                    .gpt_partition_guid
+                    .as_deref()
+                    .is_none_or(|g| g == p.partition_guid)
+        });
+        if matched_part.is_none() {
+            return Err(RecoveryError::InvalidVolumePath(
+                "GPT partition layout changed since drive refresh; please refresh drives".into(),
+            ));
+        }
+
+        let sub = SubRangeVolumeReader::new(
+            aligned_disk,
+            part_off,
+            part_len,
+            Some(vol.volume_guid.clone()),
+        )?;
+        let sub_arc: Arc<dyn VolumeReader> = Arc::new(sub);
+
+        if let Some(ref expected_cuuid) = vol.apfs_container_uuid {
+            let cps = load_checkpoints(sub_arc.as_ref(), false)?;
+            if &cps[0].container_uuid != expected_cuuid {
+                return Err(RecoveryError::InvalidVolumePath(
+                    "APFS container UUID changed since drive refresh; please refresh drives".into(),
+                ));
+            }
+        }
+        return Ok(sub_arc);
+    }
+
+    let raw = Win32VolumeReader::open(&vol.device_path, &vol.volume_guid)?;
+    Ok(Arc::new(AlignedReader::new(raw)))
 }
 
 #[tauri::command]

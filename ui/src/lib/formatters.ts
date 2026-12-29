@@ -1,4 +1,19 @@
-import type { RecoveryHealth } from "../types/ipc";
+import type { RecoveryHealth, VolumeInfo } from "../types/ipc";
+
+export function formatVolumeMountLabel(volume: VolumeInfo | null | undefined): string {
+  if (!volume) return "";
+  if (volume.mount_points.length > 0 && volume.mount_points[0]) {
+    return volume.mount_points[0];
+  }
+  if (volume.physical_disk_number !== undefined && volume.physical_disk_number !== null) {
+    const fsTag =
+      volume.filesystem === "Apfs" || volume.filesystem === "ApfsEncrypted"
+        ? "APFS"
+        : volume.filesystem;
+    return `Disk ${volume.physical_disk_number} · ${fsTag}`;
+  }
+  return volume.device_path;
+}
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";

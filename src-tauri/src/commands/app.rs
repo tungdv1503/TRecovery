@@ -13,15 +13,18 @@ pub struct AppStatus {
     pub is_elevated: bool,
     pub is_portable: bool,
     pub udf_volume_guid: Option<String>,
+    pub udf_physical_disks: Vec<u32>,
 }
 
 #[tauri::command]
 pub async fn get_app_status(state: State<'_, AppState>) -> ApiResult<AppStatus> {
     let udf_volume_guid = state.udf_volume_guid.read().await.clone();
+    let udf_physical_disks = state.udf_physical_disks.read().await.clone();
     Ok(AppStatus {
         is_elevated: is_process_elevated(),
         is_portable: IS_PORTABLE_BUILD,
         udf_volume_guid,
+        udf_physical_disks,
     })
 }
 
