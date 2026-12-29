@@ -34,6 +34,8 @@ export function DriveCard({ volume, selected, onSelect }: DriveCardProps) {
   return (
     <button
       type="button"
+      aria-pressed={selected}
+      title={selected ? t("drives.selectedBadge") : undefined}
       onClick={onSelect}
       className={`group flex flex-col rounded-xl border p-4 text-left transition ${
         selected
