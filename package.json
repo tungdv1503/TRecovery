@@ -2,6 +2,7 @@
   "name": "trecovery-workspace",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "scripts": {
     "tauri": "tauri",
     "ui:dev": "pnpm --dir ui dev",

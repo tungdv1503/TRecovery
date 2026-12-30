@@ -78,3 +78,7 @@ pnpm tauri build --no-bundle --features portable
 - **First-time bundler fetch:** Tauri automatically downloads NSIS / WiX Toolset on the first `--bundles nsis` or `--bundles msi` build (internet required once).
 - **MSVC linker:** If `link.exe` is not on `PATH`, run the commands inside **x64 Native Tools Command Prompt for VS 2022**.
 - **Code signing:** See [docs/deployment-guide.md](./docs/deployment-guide.md) for Portable USB best practices and Microsoft Azure Trusted Signing setup.
+
+## License
+
+Licensed under the [MIT License](./LICENSE). Copyright (c) 2026 TRecovery Contributors.

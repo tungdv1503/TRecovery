@@ -3,7 +3,7 @@
   <assemblyIdentity
     version="1.0.0.0"
     processorArchitecture="*"
-    name="com.htsc.trecovery"
+    name="com.trecovery.app"
     type="win32"
   />
   <description>TRecovery Deleted File Recovery</description>

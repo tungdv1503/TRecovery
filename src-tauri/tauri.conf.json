@@ -3,7 +3,7 @@
   "productName": "TRecovery",
   "mainBinaryName": "TRecovery",
   "version": "1.0.0",
-  "identifier": "com.htsc.trecovery",
+  "identifier": "com.trecovery.app",
   "build": {
     "beforeDevCommand": "pnpm --dir ui dev",
     "devUrl": "http://localhost:1420",
@@ -18,8 +18,16 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
-    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
