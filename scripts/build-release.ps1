@@ -27,9 +27,21 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "ui build failed" }
 
     $OutDir = Join-Path $RepoRoot "dist\release"
+    if (Test-Path $OutDir) {
+        Write-Host "==> Cleaning previous artifacts in dist\release\..." -ForegroundColor DarkCyan
+        Remove-Item -Path (Join-Path $OutDir "*") -Recurse -Force
+    }
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
     if (-not $SkipInstallers) {
+        # Clear stale installer bundles from earlier versions so they are not copied into dist\release\
+        foreach ($bundleDir in @("target\release\bundle\nsis", "target\release\bundle\msi")) {
+            $fullBundleDir = Join-Path $RepoRoot $bundleDir
+            if (Test-Path $fullBundleDir) {
+                Remove-Item -Path (Join-Path $fullBundleDir "*") -Recurse -Force
+            }
+        }
+
         Write-Host "==> [3/6] Building Windows Installers (NSIS .exe + WiX .msi)..." -ForegroundColor Cyan
         pnpm tauri build --bundles nsis msi
         if ($LASTEXITCODE -ne 0) { throw "tauri installer build failed" }
