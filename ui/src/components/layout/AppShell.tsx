@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, Globe, ShieldAlert, ShieldCheck, Usb } from "lucide-react";
+import pkg from "../../../package.json";
 import { useI18nStore, useT } from "../../i18n";
 import { useRecoveryStore } from "../../store/recovery-store";
 
@@ -23,9 +24,14 @@ export function AppShell({ children }: AppShellProps) {
             <span className="text-sm font-bold tracking-tight text-emerald-400">TR</span>
           </div>
           <div>
-            <h1 className="text-sm font-semibold leading-none tracking-tight text-slate-100">
-              {t("app.title")}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-semibold leading-none tracking-tight text-slate-100">
+                {t("app.title")}
+              </h1>
+              <span className="rounded border border-slate-700/80 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-300 tabular-nums">
+                v{appStatus?.app_version ?? pkg.version}
+              </span>
+            </div>
             <p className="mt-0.5 text-[11px] text-slate-400">{t("app.subtitle")}</p>
           </div>
 

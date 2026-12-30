@@ -33,6 +33,7 @@ export interface ApiError {
 }
 
 export interface AppStatus {
+  app_version: string;
   is_elevated: boolean;
   is_portable: boolean;
   udf_volume_guid: string | null;

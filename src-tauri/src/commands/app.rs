@@ -10,6 +10,7 @@ use tauri::State;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AppStatus {
+    pub app_version: String,
     pub is_elevated: bool,
     pub is_portable: bool,
     pub udf_volume_guid: Option<String>,
@@ -21,6 +22,7 @@ pub async fn get_app_status(state: State<'_, AppState>) -> ApiResult<AppStatus> 
     let udf_volume_guid = state.udf_volume_guid.read().await.clone();
     let udf_physical_disks = state.udf_physical_disks.read().await.clone();
     Ok(AppStatus {
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
         is_elevated: is_process_elevated(),
         is_portable: IS_PORTABLE_BUILD,
         udf_volume_guid,

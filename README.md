@@ -53,8 +53,8 @@ pnpm --dir ui install
 ```
 
 Outputs in `dist\release\`:
-- `TRecovery_0.1.0_x64-setup.exe` — Single-file **NSIS `.exe`** installer
-- `TRecovery_0.1.0_x64_en-US.msi` — Single-file **WiX `.msi`** installer
+- `TRecovery_1.0.0_x64-setup.exe` — Single-file **NSIS `.exe`** installer
+- `TRecovery_1.0.0_x64_en-US.msi` — Single-file **WiX `.msi`** installer
 - `TRecovery.exe` — Single-file standalone **Portable `.exe`** (USB-ready, zero install)
 - `SHA256SUMS.txt` — Release SHA-256 checksums
 
@@ -63,10 +63,10 @@ Outputs in `dist\release\`:
 Ensure `pnpm --dir ui install` has been run at least once, then build the format you need:
 
 ```powershell
-# Single NSIS installer (.exe) -> target\release\bundle\nsis\TRecovery_0.1.0_x64-setup.exe
+# Single NSIS installer (.exe) -> target\release\bundle\nsis\TRecovery_1.0.0_x64-setup.exe
 pnpm tauri build --bundles nsis
 
-# Single WiX installer (.msi) -> target\release\bundle\msi\TRecovery_0.1.0_x64_en-US.msi
+# Single WiX installer (.msi) -> target\release\bundle\msi\TRecovery_1.0.0_x64_en-US.msi
 pnpm tauri build --bundles msi
 
 # Single standalone Portable executable (.exe) -> target\release\TRecovery.exe
